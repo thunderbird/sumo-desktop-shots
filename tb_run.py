@@ -49,10 +49,11 @@ the same as the ones above:
         And I choose {menu Settings} from the {menu Tools} menu
         And I click {menu ☰}
 
-{key Ctrl}+{key 2} is the same as {key Ctrl+2}. The menu button ☰ is the "App Menu"
+{key Ctrl}+{key 2} is the same as {key Ctrl+2}. The menu button ☰ is the "AppMenu"
 button. Markup inside quotes is text, not markup.
 """
 
+import html
 import json
 import os
 import re
@@ -153,11 +154,11 @@ def key_actions(spec):
 
 # SUMO markup in a step (#8). A writer can use what the article uses: {button Save},
 # {menu Settings}, {pref First name}, {key Ctrl+2}. It means the same as the quoted text.
-# The menu button is written {menu ☰} (U+2630). Thunderbird calls that button "App Menu".
+# The menu button is written {menu ☰} (U+2630). Thunderbird labels that button "AppMenu".
 # One pass, left to right. A quoted string is kept as it is. A chain of keys such as
 # {key Ctrl}+{key 2} is one shortcut. A quote inside {button ...} is part of the label.
 MARKUP = re.compile(r'("(?:[^"\\]|\\.)*")|(\{key [^{}]*\}(?:\+\{key [^{}]*\})*)|\{(?:button|menu|pref) ([^{}]*)\}')
-MARKUP_LABELS = {"☰": "App Menu"}
+MARKUP_LABELS = {"☰": "AppMenu"}
 
 
 def quote_value(text):
@@ -293,6 +294,42 @@ def read_ftl(text):
     return found
 
 
+# Older screens use DTD files, not Fluent. The App Menu button is one: its label is
+# the entity appmenuButton.label in messenger.dtd. A DTD entity has no ID on the
+# element, so it is found by its text only. It gets the string ID "dtd:FILE:NAME", the
+# same in every locale, so that the English text leads to the locale's text.
+DTD_ENTITY = re.compile(r"""<!ENTITY\s+([A-Za-z][\w.-]*)\s+(?:"([^"]*)"|'([^']*)')\s*>""")
+DTD_REFERENCE = re.compile(r"&([A-Za-z][\w.-]*);")
+XML_ENTITIES = ("amp", "lt", "gt", "quot", "apos")
+
+
+def read_dtd_strings(text):
+    """Plain strings of one .dtd file: {entity name: text}. A value that holds
+    another entity, such as &brandShortName;, is skipped, like a Fluent placeable.
+    Character references such as &#9776; are read."""
+    found = {}
+    for m in DTD_ENTITY.finditer(text):
+        value = m.group(2) if m.group(2) is not None else m.group(3)
+        if any(name not in XML_ENTITIES for name in DTD_REFERENCE.findall(value)):
+            continue
+        value = html.unescape(value).strip()
+        if value:
+            found[m.group(1)] = value
+    return found
+
+
+def dtd_strings(z, locale):
+    """The DTD strings of a locale in an open omni.ja or language pack:
+    {(string ID, None): text}."""
+    prefix = f"chrome/{locale}/locale/{locale}/"
+    found = {}
+    for name in z.namelist():
+        if name.startswith(prefix) and name.endswith(".dtd"):
+            for entity, value in read_dtd_strings(z.read(name).decode("utf-8", "replace")).items():
+                found[(f"dtd:{name[len(prefix):]}:{entity}", None)] = value
+    return found
+
+
 def read_strings(omni, locale="en-US"):
     """Every plain string of a locale in omni.ja or a language pack:
     {(string ID, attribute or None): text}."""
@@ -302,17 +339,20 @@ def read_strings(omni, locale="en-US"):
         for name in z.namelist():
             if name.startswith(prefix) and name.endswith(".ftl"):
                 strings.update(read_ftl_strings(z.read(name).decode("utf-8", "replace")))
+        strings.update(dtd_strings(z, locale))
     return strings
 
 
 def read_labels(omni, prefix="localization/en-US/"):
-    """Plain labels of every English .ftl file in omni.ja."""
+    """Plain labels of every English .ftl and .dtd file in omni.ja."""
     labels = {}
     with zipfile.ZipFile(omni) as z:
         for name in z.namelist():
             if name.startswith(prefix) and name.endswith(".ftl"):
                 for text, ids in read_ftl(z.read(name).decode("utf-8", "replace")).items():
                     labels.setdefault(text, []).extend(ids)
+        for ident, text in dtd_strings(z, "en-US").items():
+            labels.setdefault(text, []).append(ident)
     return labels
 
 

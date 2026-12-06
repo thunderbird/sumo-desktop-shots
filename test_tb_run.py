@@ -99,8 +99,8 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(step("I press {key Cmd}+{key Shift}+{key K}"), ("press", ("Cmd+Shift+K",)))
 
     def test_the_menu_button_is_the_app_menu(self):
-        self.assertEqual(tb_run.parse_step("I click {menu ☰}", "x"), ("click", ("App Menu",)))
-        self.assertEqual(tb_run.parse_step('I click "☰"', "x"), ("click", ("App Menu",)))
+        self.assertEqual(tb_run.parse_step("I click {menu ☰}", "x"), ("click", ("AppMenu",)))
+        self.assertEqual(tb_run.parse_step('I click "☰"', "x"), ("click", ("AppMenu",)))
         # Typed text and keys are not labels, so they stay as they are.
         self.assertEqual(tb_run.parse_step('I type "☰" into "Nickname"', "x"), ("type", ("☰", "Nickname")))
 
@@ -172,6 +172,15 @@ many =
 """
 
 
+DTD = """\
+<!ENTITY appmenuButton.label "AppMenu">
+<!ENTITY appmenuButton1.tooltip "Display the &brandShortName; Menu">
+<!ENTITY single.label 'It&apos;s single'>
+<!ENTITY menu.symbol "&#9776;">
+<!ENTITY empty.label "">
+"""
+
+
 class LabelTests(unittest.TestCase):
     def omni(self):
         d = tempfile.mkdtemp()
@@ -180,6 +189,8 @@ class LabelTests(unittest.TestCase):
         with zipfile.ZipFile(path, "w") as z:
             z.writestr("localization/en-US/messenger/a.ftl", FTL)
             z.writestr("localization/de/messenger/a.ftl", "books-pane-create-contact-button = Neuer Kontakt\n")
+            z.writestr("chrome/en-US/locale/en-US/messenger/messenger.dtd", DTD)
+            z.writestr("chrome/de/locale/de/messenger/messenger.dtd", DTD.replace('"AppMenu"', '"App-Menue"'))
         return path
 
     def test_values_and_attributes_are_read(self):
@@ -191,6 +202,20 @@ class LabelTests(unittest.TestCase):
     def test_placeables_and_many_lines_are_skipped(self):
         labels = tb_run.read_ftl(FTL)
         self.assertFalse([t for t in labels if "Hello" in t or "first" in t or "second" in t])
+
+    def test_dtd_strings_are_read(self):
+        # The App Menu button is labeled by a DTD entity, not a Fluent string (#8).
+        self.assertEqual(tb_run.read_dtd_strings(DTD),
+                         {"appmenuButton.label": "AppMenu", "single.label": "It's single", "menu.symbol": "\u2630"})
+
+    def test_the_english_dtd_labels_are_found(self):
+        labels = tb_run.read_labels(self.omni())
+        self.assertEqual(tb_run.label_ids(labels, "AppMenu"), [("dtd:messenger/messenger.dtd:appmenuButton.label", None)])
+
+    def test_a_dtd_label_leads_to_the_text_of_the_locale(self):
+        ident = ("dtd:messenger/messenger.dtd:appmenuButton.label", None)
+        self.assertEqual(tb_run.read_strings(self.omni(), "en-US")[ident], "AppMenu")
+        self.assertEqual(tb_run.read_strings(self.omni(), "de")[ident], "App-Menue")
 
     def test_only_the_english_files_count(self):
         labels = tb_run.read_labels(self.omni())

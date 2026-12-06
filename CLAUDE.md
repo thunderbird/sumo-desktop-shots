@@ -20,5 +20,6 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
 - Tests (they run in CI and need no Thunderbird):
   - `uv run python test_tb_shot.py` (69)
   - `uv run python test_walk.py` (39)
-  - `uv run python test_tb_run.py` (49)
+  - `uv run python test_tb_run.py` (52)
   - `uv run python test_tb_record.py` (22)
+  - `uv run python test_md_to_feature.py` (22)
