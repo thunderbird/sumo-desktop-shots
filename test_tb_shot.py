@@ -194,6 +194,12 @@ class RealAccount(unittest.TestCase):
         self.assertNotIn("marionette", js)
         self.assertNotIn("offline.startup_state", js)
 
+    def test_login_profile_is_the_default_or_a_named_folder_in_auth(self):
+        # Recorder tests use one signed-in profile for each build (#12).
+        self.assertEqual(tb_shot.account_profile_of(), tb_shot.ACCOUNT_PROFILE)
+        self.assertEqual(tb_shot.account_profile_of("nemo-esr"), os.path.join(tb_shot.REPO, ".auth", "nemo-esr"))
+        self.assertEqual(tb_shot.account_profile_of("../x"), os.path.join(tb_shot.REPO, ".auth", "x"))
+
     def test_the_account_profile_is_gitignored(self):
         self.assertTrue(tb_shot.ACCOUNT_PROFILE.startswith(os.path.join(tb_shot.REPO, ".auth") + os.sep))
         with open(os.path.join(tb_shot.REPO, ".gitignore"), encoding="utf-8") as f:

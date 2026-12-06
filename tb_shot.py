@@ -11,7 +11,7 @@
 
     uv run tb_shot.py shot --app APP --text TEXT --out FILE.png
     uv run tb_shot.py session --app APP --out DIR
-    uv run tb_shot.py login --app APP
+    uv run tb_shot.py login --app APP [--profile NAME]
     uv run tb_shot.py tour --app APP --out DIR [--file-dialogs]
     uv run tb_shot.py publish DIR/VERSION-LOCALE [--replace]
     uv run tb_shot.py wiki WIKI_CHECKOUT DIR/VERSION-LOCALE...
@@ -311,6 +311,11 @@ def profile_in_use(profile):
     except OSError:
         return False
     return res.returncode == 0
+
+
+def account_profile_of(name=None):
+    """The signed-in profile folder: .auth/NAME, or the default one with no name."""
+    return ACCOUNT_PROFILE if name is None else os.path.join(REPO, ".auth", safe_name(name))
 
 
 def login(app, profile=ACCOUNT_PROFILE, run=subprocess.run, say=print):
@@ -1645,13 +1650,14 @@ def main():
     text = option(args, "--text")
     expect = option(args, "--expect")
     account = option(args, "--account", "dummy")
+    profile_name = option(args, "--profile")
     file_dialogs = "--file-dialogs" in args
     args = [a for a in args if a != "--file-dialogs"]
     if command == "login":
         if not app or args or out or text:
             sys.exit(__doc__)
         try:
-            login(app)
+            login(app, account_profile_of(profile_name))
         except RuntimeError as e:
             sys.exit(str(e))
         return

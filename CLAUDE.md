@@ -11,9 +11,14 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
 - Never type Roland's credentials. `tb_shot.py login` opens the profile for him to sign in.
 - File dialogs (`--file-dialogs`) refuse in an admin user or one with iCloud Drive. Run them in
   a separate empty standard user.
-- Traps measured in sumo-linter #39, #40, #55, #56: `offline.startup_state` 1 means "ask";
-  `gotoPref` shows a pane asynchronously; with a prompt window open every Marionette command
-  in the main window fails, so switch to the new window first and click in a `setTimeout`;
-  chrome access needs `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`.
-- Tests: `uv run python test_tb_shot.py` (67), `uv run python test_walk.py` (39), `uv run python test_tb_run.py` (35), and `uv run python test_tb_record.py` (22). They run
-  in CI and need no Thunderbird.
+- Traps measured in sumo-linter #39, #40, #55, #56:
+  - `offline.startup_state` 1 means "ask".
+  - `gotoPref` shows a pane asynchronously.
+  - If a prompt window is open, every Marionette command in the main window fails. Switch to
+    the new window first, and click in a `setTimeout`.
+  - Chrome access needs `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`.
+- Tests (they run in CI and need no Thunderbird):
+  - `uv run python test_tb_shot.py` (68)
+  - `uv run python test_walk.py` (39)
+  - `uv run python test_tb_run.py` (35)
+  - `uv run python test_tb_record.py` (22)
