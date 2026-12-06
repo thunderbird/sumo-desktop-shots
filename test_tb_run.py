@@ -427,6 +427,118 @@ class KeyTests(unittest.TestCase):
         self.assertEqual((crop["x"] + crop["width"], crop["y"] + crop["height"]), (1280, 800))
 
 
+class FakeMarionette:
+    """Answers the popup question, and takes a window snapshot."""
+
+    def __init__(self, popup):
+        self.popup, self.snapshots = popup, 0
+
+    def js(self, script, *args):
+        return self.popup
+
+    def js_async(self, script, *args):
+        import base64
+        import tb_screen
+        self.snapshots += 1
+        return "data:image/png;base64," + base64.b64encode(tb_screen.write_png(2, 2, 3, [bytearray(6)] * 2)).decode()
+
+
+class PopupShotTests(unittest.TestCase):
+    def runner(self, popup):
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(d))
+        tb = type("TB", (), {})()
+        tb.m = FakeMarionette(popup)
+        tb.proc = type("Proc", (), {"pid": 4242})()
+        self.fronted = []
+        import tb_screen
+        for name, replacement in (("require_capture", lambda: None), ("check_front", self.fronted.append)):
+            original = getattr(tb_screen, name)
+            setattr(tb_screen, name, replacement)
+            self.addCleanup(lambda n=name, o=original: setattr(tb_screen, n, o))
+        said = []
+        runner = tb_run.Runner(tb, {}, {}, d, say=said.append)
+        return runner, tb.m, d, said
+
+    CROP = {"x": 400, "y": 0, "width": 620, "height": 620}
+    BOX = {"x": 1100, "y": 100, "width": 200, "height": 40}
+    POPUP = {"x": 0, "y": 31, "scale": 2}
+
+    def with_screen_shot(self, replacement):
+        import tb_screen
+        original = tb_screen.screen_shot
+        tb_screen.screen_shot = replacement
+        self.addCleanup(lambda: setattr(tb_screen, "screen_shot", original))
+
+    def test_with_no_popup_the_window_is_photographed(self):
+        runner, marionette, d, _ = self.runner(None)
+        runner.shot(os.path.join(d, "a.png"), self.CROP, self.BOX)
+        self.assertEqual(marionette.snapshots, 1)
+        self.assertTrue(os.path.isfile(os.path.join(d, "a.png")))
+        self.assertEqual(runner.needs_hand, [])
+
+    def test_with_a_popup_the_screen_is_photographed_with_the_frame_in_place(self):
+        calls = []
+        self.with_screen_shot(lambda path, rect, scale, outline, color, line: calls.append((rect, scale, outline, color, line)) or (620, 620))
+        runner, marionette, d, _ = self.runner(self.POPUP)
+        runner.shot(os.path.join(d, "a.png"), self.CROP, self.BOX)
+        self.assertEqual(marionette.snapshots, 0)
+        # Thunderbird must be the front program, so that no other window is in the picture.
+        self.assertEqual(self.fronted, [4242])
+        rect, scale, outline, color, line = calls[0]
+        self.assertEqual(rect, (400, 31, 620, 620))  # the window's place on the screen, plus the crop
+        self.assertEqual(scale, 2)
+        # The box is at x 1100, and the crop starts at 400: 700 px in, less the 4 px gap and 6 px line.
+        self.assertEqual(outline, {"x": 690, "y": 90, "width": 220, "height": 60})
+        self.assertEqual((color, line), (tb_run.tb_shot.OUTLINE_COLOR, tb_run.tb_shot.OUTLINE_PX))
+
+    def test_a_shot_with_no_element_has_no_frame(self):
+        calls = []
+        self.with_screen_shot(lambda path, rect, scale, outline, color, line: calls.append(outline) or (620, 620))
+        runner, _, d, _ = self.runner(self.POPUP)
+        runner.shot(os.path.join(d, "a.png"), self.CROP, None)
+        self.assertEqual(calls, [None])
+
+    def test_where_no_capture_works_the_picture_is_listed_for_a_hand_made_one(self):
+        def refuse(*args):
+            raise RuntimeError("a screen capture is built only for macOS so far (#13, #14)")
+        self.with_screen_shot(refuse)
+        runner, marionette, d, said = self.runner(self.POPUP)
+        path = os.path.join(d, "a.png")
+        runner.shot(path, self.CROP, self.BOX)
+        self.assertEqual(marionette.snapshots, 1)  # the picture without the menu is still saved
+        self.assertTrue(os.path.isfile(path))
+        self.assertEqual(runner.needs_hand, [path])
+        self.assertTrue(any("make this screenshot by hand" in line for line in said))
+
+    def test_if_thunderbird_is_not_in_front_no_capture_is_taken(self):
+        import tb_screen
+        taken = []
+        self.with_screen_shot(lambda *args: taken.append(args))
+        runner, marionette, d, said = self.runner(self.POPUP)
+
+        def cannot(pid):
+            raise RuntimeError("Thunderbird is not the front program, so other windows could be in the picture")
+        tb_screen.check_front = cannot  # put back by the cleanup of self.runner
+        path = os.path.join(d, "a.png")
+        runner.shot(path, self.CROP, self.BOX)
+        self.assertEqual(taken, [])  # a picture with another program's window in it is never made
+        self.assertEqual(runner.needs_hand, [path])
+        self.assertTrue(os.path.isfile(path))
+
+    def test_the_list_is_written_next_to_the_pictures(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(d))
+        folder = os.path.join(d, "menu", "en-US")
+        os.makedirs(folder)
+        said = []
+        tb_run.write_needs_hand(folder, [os.path.join(folder, "01-after-click-appmenu.png")], d, said.append)
+        with open(os.path.join(folder, "NEEDS-HAND-MADE.txt"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn(os.path.join("menu", "en-US", "01-after-click-appmenu.png"), text)
+        self.assertEqual(said, [f"1 picture to make by hand: see {os.path.join('menu', 'en-US', 'NEEDS-HAND-MADE.txt')}"])
+
+
 class CommandTests(unittest.TestCase):
     def test_check_reports_a_bad_file_and_still_reads_the_rest(self):
         import tempfile

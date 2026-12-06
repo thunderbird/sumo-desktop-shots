@@ -18,3 +18,5 @@ jobs:
         run: python3 test_tb_record.py
       - name: Markdown to feature tests
         run: python3 test_md_to_feature.py
+      - name: Screen capture tests
+        run: python3 test_tb_screen.py

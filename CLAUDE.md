@@ -17,9 +17,14 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
   - If a prompt window is open, every Marionette command in the main window fails. Switch to
     the new window first, and click in a `setTimeout`.
   - Chrome access needs `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`.
+  - A popup menu is a window of its own. A window snapshot does not show it, so `tb_screen.py` captures the
+    screen (macOS only, #13, #14). It needs the Screen Recording and Accessibility permissions for the terminal.
+    Thunderbird must be the front program, and it is put there once before the first menu opens, because a
+    change of the front program closes a menu. If another program is in front, no picture is taken.
 - Tests (they run in CI and need no Thunderbird):
   - `uv run python test_tb_shot.py` (69)
   - `uv run python test_walk.py` (39)
-  - `uv run python test_tb_run.py` (52)
+  - `uv run python test_tb_run.py` (58)
   - `uv run python test_tb_record.py` (22)
   - `uv run python test_md_to_feature.py` (22)
+  - `uv run python test_tb_screen.py` (18)

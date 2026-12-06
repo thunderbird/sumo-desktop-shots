@@ -65,6 +65,7 @@ import urllib.request
 import zipfile
 from collections import namedtuple
 
+import tb_screen
 import tb_shot
 
 KEYWORDS = ("Given", "When", "Then", "And", "But")
@@ -560,7 +561,22 @@ const note = { matches: found.length, id: named(found[0]), others: found.slice(1
 if (role == 'menuitem') return Object.assign({ menu: true }, note);
 el.scrollIntoView({ block: 'nearest' });
 const r = el.getBoundingClientRect();
+// An element in an open popup menu has no place in the window. Its place on the
+// screen, less the place of the window, is where the popup is in the window.
+const popup = el.closest('panel, menupopup');
+if (popup && popup.state == 'open' && typeof el.screenX == 'number') {
+  return Object.assign({ x: el.screenX - window.mozInnerScreenX, y: el.screenY - window.mozInnerScreenY,
+                         width: r.width, height: r.height, pane: null, popup: true }, note);
+}
 return Object.assign({ x: ox + r.x, y: oy + r.y, width: r.width, height: r.height, pane: paneOf(el, ox, oy) }, note);
+"""
+
+# Where the window is on the screen, and whether a popup menu is open. A popup is a
+# window of its own, so a snapshot of the main window does not show it (#13).
+POPUP_JS = """
+const open = [...document.querySelectorAll('panel, menupopup')].filter((p) => p.state == 'open');
+if (!open.length) return null;
+return { x: window.mozInnerScreenX, y: window.mozInnerScreenY, scale: window.devicePixelRatio };
 """
 
 # The element that has the keyboard focus, for a key press.
@@ -699,6 +715,7 @@ class Runner:
 
     def __init__(self, tb, labels, strings, out, say=print, settle=0.8):
         self.tb, self.labels, self.strings, self.out, self.say, self.settle = tb, labels, strings, out, say, settle
+        self.needs_hand = []  # pictures with a popup menu that the window snapshot cannot show
 
     def locate(self, text, role="click", menu=None):
         ids = label_ids(self.labels, text)
@@ -717,9 +734,35 @@ class Runner:
         raise LookupError(f'"{text}" is in no string that shows in the window now (tried {len(ids)} string IDs)')
 
     def shot(self, path, crop, box):
-        data = self.tb.m.js_async(SHOT_JS, crop, box, tb_shot.OUTLINE_COLOR, tb_shot.OUTLINE_PX)
-        size = tb_shot.save_png(data, path)
+        popup = self.tb.m.js(POPUP_JS)
+        size = None
+        if popup:
+            size = self.screen_shot(path, crop, box, popup)
+        if size is None:
+            data = self.tb.m.js_async(SHOT_JS, crop, box, tb_shot.OUTLINE_COLOR, tb_shot.OUTLINE_PX)
+            size = tb_shot.save_png(data, path)
         self.say(f"  {os.path.relpath(path, self.out)}  {size[0]}x{size[1]}")
+
+    def screen_shot(self, path, crop, box, popup):
+        """The picture with a popup menu in it, from the screen. Returns its size, or None
+        if the screen capture does not work here, or if another program is in front. Then the picture is a snapshot of the
+        window without the menu, and it is on the list of pictures to make by hand."""
+        outline = None
+        if box:
+            gap, line = 4, tb_shot.OUTLINE_PX
+            outline = {"x": box["x"] - crop["x"] - gap - line, "y": box["y"] - crop["y"] - gap - line,
+                       "width": box["width"] + 2 * (gap + line), "height": box["height"] + 2 * (gap + line)}
+        rect = (popup["x"] + crop["x"], popup["y"] + crop["y"], crop["width"], crop["height"])
+        try:
+            tb_screen.require_capture()
+            tb_screen.check_front(self.tb.proc.pid)
+            return tb_screen.screen_shot(path, rect, popup.get("scale") or 1, outline,
+                                         tb_shot.OUTLINE_COLOR, tb_shot.OUTLINE_PX)
+        except (RuntimeError, ValueError) as e:
+            self.say(f"  note: a popup menu is open, and {e}")
+            self.say(f"  note: {os.path.relpath(path, self.out)} does not show the menu: make this screenshot by hand")
+            self.needs_hand.append(path)
+            return None
 
     def window_size(self):
         return self.tb.m.js("return [window.innerWidth, window.innerHeight]")
@@ -770,6 +813,7 @@ def run_feature(feature, path, app, out, locale="en-US", say=print, labels=None)
     plan = shot_plan(feature, path, locale)
     names = iter(name for name, _ in plan)
     count = 0
+    by_hand = []
     for scenario in feature.scenarios:
         profile = profile_folder(scenario.steps[0].args[0])
         say(f"Scenario: {scenario.name}")
@@ -780,6 +824,12 @@ def run_feature(feature, path, app, out, locale="en-US", say=print, labels=None)
             if shown != locale:
                 raise RuntimeError(f"Thunderbird shows {shown}, not {locale}: the language pack did not load")
             tb.m.cmd("WebDriver:SetWindowRect", {"width": WINDOW[0], "height": WINDOW[1]})
+            if tb_screen.capture_available():
+                # Once, before any popup menu opens: a change of the front program closes one.
+                try:
+                    tb_screen.bring_to_front(tb.proc.pid)
+                except RuntimeError as e:
+                    say(f"  note: {e}. A picture of a popup menu will be left for you to make by hand.")
             runner = Runner(tb, labels, strings, out, say)
             for step in scenario.steps[1:]:
                 say(f" {step.text}")
@@ -788,9 +838,25 @@ def run_feature(feature, path, app, out, locale="en-US", say=print, labels=None)
                 except (LookupError, RuntimeError) as e:
                     raise RuntimeError(f"{path}:{step.line}: {step.text}: {e}") from e
                 count += 2
+            by_hand += runner.needs_hand
         finally:
             tb.quit()
+    if by_hand:
+        write_needs_hand(os.path.dirname(os.path.join(out, plan[0][0])), by_hand, out, say)
     return count
+
+
+NEEDS_HAND = "NEEDS-HAND-MADE.txt"
+
+
+def write_needs_hand(folder, paths, out, say=print):
+    """List the pictures that do not show a popup menu, next to the pictures (#13, #14)."""
+    names = [os.path.relpath(p, out) for p in paths]
+    with open(os.path.join(folder, NEEDS_HAND), "w", encoding="utf-8") as f:
+        f.write("These pictures had a popup menu open, and the runner could not show the menu here.\n"
+                "Each file is a picture of the window without the menu. Make each one by hand.\n\n"
+                + "\n".join(names) + "\n")
+    say(f"{len(names)} picture{'s' if len(names) != 1 else ''} to make by hand: see {os.path.join(os.path.relpath(folder, out), NEEDS_HAND)}")
 
 
 def run_command(args):
