@@ -14,3 +14,5 @@ jobs:
         run: python3 test_walk.py
       - name: Feature runner tests
         run: python3 test_tb_run.py
+      - name: Recorder tests
+        run: python3 test_tb_record.py

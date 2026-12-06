@@ -9,8 +9,9 @@ where `tools/checklist/` held it. History is kept.
 | `tb_shot.py` | Starts a second Thunderbird (temp profile, Marionette). `shot` and `session` outline one setting, `tour` clicks through every Settings and Account Settings pane, `publish` zips a tour into a GitHub release, `wiki` writes the side-by-side index page. Standard library only. |
 | `walk.py` | Walks the unchecked items of a GitHub checklist. With `--shots` it runs `tb_shot.py session` as a child. |
 | `tb_run.py` | Reads Gherkin `.feature` files of screenshot steps (#8). `check` validates a file and lists its screenshots. `run` does the steps in Thunderbird and saves a before and after shot of each (main window only so far). `--locale de` downloads the language pack into `.cache/` (gitignored). Standard library only. `examples/create-contact.feature` is a sample. |
+| `tb_record.py` | Records a person using Thunderbird and writes the `.feature` file (#9). Closing Thunderbird stops it. `--replay DIR` runs the new file once through `tb_run.py`. Standard library only. |
 | `tour-items-*.tsv` | The items whose label ends with an ellipsis, per Thunderbird major version, by element ID. |
-| `test_tb_shot.py`, `test_walk.py`, `test_tb_run.py` | Tests with a fake Marionette server and a fake GitHub. No Thunderbird needed. |
+| `test_tb_shot.py`, `test_walk.py`, `test_tb_run.py`, `test_tb_record.py` | Tests with a fake Marionette server and a fake GitHub. No Thunderbird needed. |
 | `docs/firefox-mcp-screenshot-test.md` | Why firefox-mcp is only for exploring, not for tours (sumo-linter #63). |
 
 Run any script with `uv run`, for example
