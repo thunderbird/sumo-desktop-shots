@@ -32,6 +32,7 @@ quotes, write \\" for a quote and \\\\ for a backslash.
 import os
 import re
 import sys
+import zipfile
 from collections import namedtuple
 
 KEYWORDS = ("Given", "When", "Then", "And", "But")
@@ -120,6 +121,66 @@ def parse_feature(source, path="<text>"):
 def read_feature(path):
     with open(path, encoding="utf-8") as f:
         return parse_feature(f.read(), path)
+
+
+# Finding a label in any locale (#8). The file holds the English label. Thunderbird
+# builds its screens from Fluent strings, and the English ones sit in omni.ja. The
+# script reads the string ID that has the English text, then finds the element
+# with that ID (data-l10n-id) in the running locale, so no translation is needed.
+FTL_MESSAGE = re.compile(r"^([A-Za-z][\w-]*) =[ \t]*(.*)$")
+FTL_ATTRIBUTE = re.compile(r"^[ \t]+\.([\w-]+) =[ \t]*(.*)$")
+
+
+def omni_of(app):
+    """The omni.ja file of a Thunderbird application."""
+    for sub in (("Contents", "Resources"), ()):
+        path = os.path.join(app, *sub, "omni.ja")
+        if os.path.isfile(path):
+            return path
+    raise RuntimeError(f"no omni.ja in {app}")
+
+
+def read_ftl(text):
+    """Plain labels of one .ftl file: {English text: [(string ID, attribute or None)]}.
+
+    A value with a placeable ({ ... }) or on more than one line is skipped,
+    because no button label looks like that.
+    """
+    found = {}
+    current = None
+    for line in text.splitlines():
+        m = FTL_MESSAGE.match(line)
+        if m:
+            current = m.group(1)
+            attribute, value = None, m.group(2)
+        else:
+            m = FTL_ATTRIBUTE.match(line)
+            if not m or current is None:
+                continue
+            attribute, value = m.group(1), m.group(2)
+        value = value.strip()
+        if value and "{" not in value:
+            found.setdefault(value, []).append((current, attribute))
+    return found
+
+
+def read_labels(omni, prefix="localization/en-US/"):
+    """Plain labels of every English .ftl file in omni.ja."""
+    labels = {}
+    with zipfile.ZipFile(omni) as z:
+        for name in z.namelist():
+            if name.startswith(prefix) and name.endswith(".ftl"):
+                for text, ids in read_ftl(z.read(name).decode("utf-8", "replace")).items():
+                    labels.setdefault(text, []).extend(ids)
+    return labels
+
+
+def label_ids(labels, text):
+    """The string IDs that have the English `text`. Raises LookupError if none do."""
+    ids = labels.get(" ".join(text.split()))
+    if not ids:
+        raise LookupError(f'no Thunderbird string has the English text "{text}"')
+    return ids
 
 
 def slug(text):

@@ -9,7 +9,9 @@
 
 import os
 import sys
+import tempfile
 import unittest
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -109,6 +111,63 @@ class PlanTests(unittest.TestCase):
         for name, _ in tb_run.shot_plan(tb_run.parse_feature(text), "a.feature"):
             self.assertNotIn("..", name)
             self.assertEqual(os.path.dirname(name), os.path.join("a", "en-US"))
+
+
+FTL = """\
+## a comment
+about-addressbook-toolbar-add-address-book =
+  .label = Add Local Address Book
+books-pane-create-contact-button = New Contact
+  .title = Create a new contact
+greeting = Hello { $name }
+many =
+  first line
+  second line
+"""
+
+
+class LabelTests(unittest.TestCase):
+    def omni(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(d))
+        path = os.path.join(d, "omni.ja")
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("localization/en-US/messenger/a.ftl", FTL)
+            z.writestr("localization/de/messenger/a.ftl", "books-pane-create-contact-button = Neuer Kontakt\n")
+        return path
+
+    def test_values_and_attributes_are_read(self):
+        labels = tb_run.read_ftl(FTL)
+        self.assertEqual(labels["New Contact"], [("books-pane-create-contact-button", None)])
+        self.assertEqual(labels["Create a new contact"], [("books-pane-create-contact-button", "title")])
+        self.assertEqual(labels["Add Local Address Book"], [("about-addressbook-toolbar-add-address-book", "label")])
+
+    def test_placeables_and_many_lines_are_skipped(self):
+        labels = tb_run.read_ftl(FTL)
+        self.assertFalse([t for t in labels if "Hello" in t or "first" in t or "second" in t])
+
+    def test_only_the_english_files_count(self):
+        labels = tb_run.read_labels(self.omni())
+        self.assertIn("New Contact", labels)
+        self.assertNotIn("Neuer Kontakt", labels)
+
+    def test_a_label_with_odd_spaces_still_matches(self):
+        labels = tb_run.read_labels(self.omni())
+        self.assertEqual(tb_run.label_ids(labels, "New   Contact"), [("books-pane-create-contact-button", None)])
+
+    def test_a_missing_label_names_the_text(self):
+        with self.assertRaisesRegex(LookupError, 'no Thunderbird string has the English text "Nope"'):
+            tb_run.label_ids(tb_run.read_labels(self.omni()), "Nope")
+
+    def test_omni_is_found_on_macos_and_elsewhere(self):
+        for sub in (("Contents", "Resources"), ()):
+            d = tempfile.mkdtemp()
+            self.addCleanup(lambda d=d: __import__("shutil").rmtree(d))
+            os.makedirs(os.path.join(d, *sub), exist_ok=True)
+            open(os.path.join(d, *sub, "omni.ja"), "w").close()
+            self.assertEqual(tb_run.omni_of(d), os.path.join(d, *sub, "omni.ja"))
+        with self.assertRaisesRegex(RuntimeError, "no omni.ja"):
+            tb_run.omni_of(tempfile.gettempdir() + "/nothing-here")
 
 
 class CommandTests(unittest.TestCase):
