@@ -97,6 +97,10 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(names[1], os.path.join("create-contact", "en-US", "01-after-click-address-book.png"))
         self.assertEqual(names[-1], os.path.join("create-contact", "en-US", "05-after-choose-settings.png"))
 
+    def test_a_type_step_is_named_after_the_field(self):
+        names = [n for n, _ in tb_run.shot_plan(tb_run.parse_feature(GOOD), "a.feature")]
+        self.assertIn(os.path.join("a", "en-US", "03-before-type-first-name.png"), names)
+
     def test_the_locale_is_in_the_folder(self):
         plan = tb_run.shot_plan(tb_run.parse_feature(GOOD), "a.feature", locale="de")
         self.assertTrue(all(name.startswith(os.path.join("a", "de") + os.sep) for name, _ in plan))

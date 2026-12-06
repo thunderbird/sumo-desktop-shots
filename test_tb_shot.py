@@ -182,6 +182,13 @@ class RealAccount(unittest.TestCase):
                       tb_shot.user_js(2829, version="153.6.0").splitlines())
         self.assertNotIn("mailnews.start_page_override.mstone", tb_shot.user_js(2829))
 
+    def test_the_system_address_books_stay_out_of_the_shots(self):
+        # The Mac OS X address book would list the contacts of whoever runs the tool (#8).
+        for kw in ({}, {"offline": False}):
+            lines = tb_shot.user_js(2829, **kw).splitlines()
+            self.assertIn('user_pref("ldap_2.servers.osx.dirType", -1);', lines)
+            self.assertIn('user_pref("ldap_2.servers.outlook.dirType", -1);', lines)
+
     def test_login_prefs_have_no_marionette_and_stay_online(self):
         js = tb_shot.user_js(None, offline=False)
         self.assertNotIn("marionette", js)

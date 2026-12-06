@@ -276,6 +276,11 @@ def user_js(port, offline=True, version=None):
         "mail.provider.suppress_dialog_on_startup": True,
         "mail.spotlight.firstRunDone": True,
         "mailnews.start_page.enabled": False,
+        # -1 is how Thunderbird marks a deleted system address book. Without it,
+        # the Mac OS X address book lists the contacts of the person who runs
+        # the tool, and they show up in the screenshots (#8).
+        "ldap_2.servers.osx.dirType": -1,
+        "ldap_2.servers.outlook.dirType": -1,
     })
     if offline:
         prefs.update({

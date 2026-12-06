@@ -10,10 +10,17 @@
 """Run screenshot steps from Gherkin .feature files (#8).
 
     uv run tb_run.py check FILE.feature...
+    uv run tb_run.py run --app APP --out DIR [--locale en-US] FILE.feature...
 
 `check` reads each file, reports the first mistake with its line number, and
-prints the screenshots that a run would make. Running a file in Thunderbird
-comes next (#8).
+prints the screenshots that a run would make. `run` starts Thunderbird for each
+Scenario, does the steps, and saves a screenshot before and after each one into
+DIR/FEATURE/LOCALE. The "before" shot outlines the element that the step uses.
+Both shots show the same part of the window, so they compare side by side.
+
+The profile in the first step is the folder .auth/NAME. The name "temporary"
+is a new empty profile with a dummy account, with no sign-in. Only the main
+window is supported so far, and only the locale en-US (#8).
 
 A file uses a small part of Gherkin:
 
@@ -32,8 +39,11 @@ quotes, write \\" for a quote and \\\\ for a backslash.
 import os
 import re
 import sys
+import time
 import zipfile
 from collections import namedtuple
+
+import tb_shot
 
 KEYWORDS = ("Given", "When", "Then", "And", "But")
 
@@ -140,8 +150,8 @@ def omni_of(app):
     raise RuntimeError(f"no omni.ja in {app}")
 
 
-def read_ftl(text):
-    """Plain labels of one .ftl file: {English text: [(string ID, attribute or None)]}.
+def read_ftl_strings(text):
+    """Plain strings of one .ftl file: {(string ID, attribute or None): text}.
 
     A value with a placeable ({ ... }) or on more than one line is skipped,
     because no button label looks like that.
@@ -160,8 +170,28 @@ def read_ftl(text):
             attribute, value = m.group(1), m.group(2)
         value = value.strip()
         if value and "{" not in value:
-            found.setdefault(value, []).append((current, attribute))
+            found[(current, attribute)] = value
     return found
+
+
+def read_ftl(text):
+    """Plain labels of one .ftl file: {English text: [(string ID, attribute or None)]}."""
+    found = {}
+    for ident, value in read_ftl_strings(text).items():
+        found.setdefault(value, []).append(ident)
+    return found
+
+
+def read_strings(omni, locale="en-US"):
+    """Every plain string of a locale in omni.ja or a language pack:
+    {(string ID, attribute or None): text}."""
+    strings = {}
+    prefix = f"localization/{locale}/"
+    with zipfile.ZipFile(omni) as z:
+        for name in z.namelist():
+            if name.startswith(prefix) and name.endswith(".ftl"):
+                strings.update(read_ftl_strings(z.read(name).decode("utf-8", "replace")))
+    return strings
 
 
 def read_labels(omni, prefix="localization/en-US/"):
@@ -201,14 +231,308 @@ def shot_plan(feature, path, locale="en-US"):
             if step.kind == "start":
                 continue
             n += 1
-            label = slug(f"{step.kind} {step.args[0]}")
+            # A type step is named after the field, not the text.
+            label = slug(f"{step.kind} {step.args[1] if step.kind == 'type' else step.args[0]}")
             for phase in ("before", "after"):
                 plan.append((os.path.join(folder, f"{n:02d}-{phase}-{label}.png"), step))
     return plan
 
 
+# --- Running the steps in Thunderbird ------------------------------------------
+
+KEYS = {"Enter": "\ue007", "Tab": "\ue004", "Escape": "\ue00c", "Backspace": "\ue003"}
+TEMPORARY = "temporary"
+WINDOW = (1280, 800)  # wide enough for the address book editor; the shots are at most 620 px
+
+# Shared by the scripts below. Each document of the main window is searched:
+# the window itself, the tabs, and the frames inside them. `ox` and `oy` are the
+# place of the document in the window, because a tab's browser is a boundary
+# that window.frameElement does not cross.
+DOCS_JS = """
+function documents() {
+  const found = [];
+  const walk = (doc, ox, oy, depth) => {
+    found.push({ doc, ox, oy });
+    if (depth > 4) return;
+    for (const f of doc.querySelectorAll('browser, iframe')) {
+      let inner = null;
+      try { inner = f.contentDocument; } catch (e) {}
+      if (!inner || !inner.documentElement) continue;
+      const r = f.getBoundingClientRect();
+      walk(inner, ox + r.x, oy + r.y, depth + 1);
+    }
+  };
+  walk(document, 0, 0, 0);
+  return found;
+}
+function isShown(el) {
+  const w = el.ownerDocument.defaultView;
+  if (!w || !el.getClientRects().length) return false;
+  const cs = w.getComputedStyle(el);
+  return cs.visibility != 'hidden' && cs.display != 'none';
+}
+"""
+
+# The element for a list of [string ID, attribute]. It is kept in
+# window.__tbRun.el, and its place in the window is returned.
+LOCATE_JS = DOCS_JS + """
+const [ids, role, menuIds, texts] = arguments;
+const wanted = new Set(ids.map((i) => i[0]));
+const menus = new Set((menuIds || []).map((i) => i[0]));
+const said = new Set(texts);
+const CLICKABLE = 'button, toolbarbutton, a, menuitem, [role=button], [role=tab], tab, input[type=button], input[type=submit]';
+// The text a person reads on an element. A title may end with a shortcut: "Address Book (Ctrl+2)".
+function words(el) {
+  const out = [];
+  for (const a of ['label', 'title', 'aria-label', 'placeholder', 'value', 'alt']) {
+    const v = el.getAttribute && el.getAttribute(a);
+    if (v) out.push(v.trim().replace(/ \\([^)]*\\)$/, ''));
+  }
+  const t = (el.textContent || '').trim().replace(/\\s+/g, ' ');
+  if (t && t.length < 80) out.push(t);
+  return out;
+}
+function fieldOf(el, doc) {
+  if (el.localName == 'label') el = el.control || doc.getElementById(el.htmlFor) || el;
+  return ['input', 'textarea', 'search-textbox'].includes(el.localName) || el.matches('[contenteditable]') ? el : null;
+}
+function menuOk(el) {
+  let m = el.parentElement;
+  while (m && m.localName != 'menu') m = m.parentElement;
+  return m && menus.has(m.getAttribute('data-l10n-id'));
+}
+function target(el, doc) {
+  if (role == 'click') return el.closest(CLICKABLE);
+  if (role == 'field') return fieldOf(el, doc);
+  return menuOk(el) ? el : null;
+}
+function matches(el) {
+  return wanted.has(el.getAttribute('data-l10n-id')) || words(el).some((w) => said.has(w));
+}
+// Every match, in the order of the page: the window first, then its tabs. The first
+// one is used, so the same file picks the same element each time.
+const found = [];
+for (const { doc, ox, oy } of documents()) {
+  const kinds = role == 'click' ? CLICKABLE : role == 'field' ? 'label, input, textarea, search-textbox' : 'menuitem, menu';
+  for (const el of doc.querySelectorAll(`[data-l10n-id], ${kinds}`)) {
+    if (!matches(el)) continue;
+    const t = target(el, doc);
+    if (!t || found.some((f) => f.el == t)) continue;
+    if (role != 'menuitem' && !isShown(t)) continue;
+    found.push({ el: t, ox, oy });
+  }
+}
+if (!found.length) return null;
+const { el, ox, oy } = found[0];
+window.__tbRun = { el };
+const named = (f) => f.el.getAttribute('data-l10n-id') || f.el.id || f.el.localName;
+const note = { matches: found.length, id: named(found[0]), others: found.slice(1, 4).map(named) };
+if (role == 'menuitem') return Object.assign({ menu: true }, note);
+el.scrollIntoView({ block: 'nearest' });
+const r = el.getBoundingClientRect();
+return Object.assign({ x: ox + r.x, y: oy + r.y, width: r.width, height: r.height }, note);
+"""
+
+# The element that has the keyboard focus, for a key press.
+FOCUS_JS = DOCS_JS + """
+let el = document.activeElement, ox = 0, oy = 0;
+while (el && el.contentDocument && el.contentDocument.activeElement) {
+  const r = el.getBoundingClientRect();
+  ox += r.x; oy += r.y;
+  el = el.contentDocument.activeElement;
+}
+if (!el || el == document.body || el == document.documentElement) return null;
+const r = el.getBoundingClientRect();
+return { x: ox + r.x, y: oy + r.y, width: r.width, height: r.height, id: el.localName };
+"""
+
+# A click that the element's own handlers see. It runs after the script
+# returns, because a click that opens a modal window would hold the script.
+CLICK_EL_JS = """
+const el = window.__tbRun.el;
+const win = el.ownerDocument.defaultView;
+win.setTimeout(() => {
+  for (const type of ['mousedown', 'mouseup', 'click']) {
+    el.dispatchEvent(new win.MouseEvent(type, { bubbles: true, cancelable: true, view: win, button: 0, detail: 1 }));
+  }
+}, 0);
+"""
+
+TYPE_JS = """
+const el = window.__tbRun.el, text = arguments[0];
+el.focus();
+el.select && el.select();
+if ('value' in el) el.value = text; else el.textContent = text;
+el.dispatchEvent(new el.ownerDocument.defaultView.Event('input', { bubbles: true }));
+el.dispatchEvent(new el.ownerDocument.defaultView.Event('change', { bubbles: true }));
+"""
+
+CHOOSE_JS = """
+const el = window.__tbRun.el;
+if (el.doCommand) el.doCommand(); else el.click();
+"""
+
+# A picture of `crop` of the main window, with a square outline over `box`.
+SHOT_JS = """
+const [crop, box, color, width, resolve] = arguments;
+let mark = null;
+if (box) {
+  const gap = 4;
+  mark = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+  mark.style.cssText = `position: fixed; z-index: 2147483647; pointer-events: none;
+    box-sizing: border-box; border: ${width}px solid ${color}; border-radius: 0;
+    left: ${box.x - gap - width}px; top: ${box.y - gap - width}px;
+    width: ${box.width + 2 * (gap + width)}px; height: ${box.height + 2 * (gap + width)}px;`;
+  document.documentElement.appendChild(mark);
+}
+const done = (v) => { if (mark) mark.remove(); resolve(v); };
+window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+  const rect = new DOMRect(crop.x, crop.y, crop.width, crop.height);
+  window.browsingContext.currentWindowGlobal.drawSnapshot(rect, 1, 'white').then((bitmap) => {
+    const c = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
+    c.width = bitmap.width;
+    c.height = bitmap.height;
+    c.getContext('2d').drawImage(bitmap, 0, 0);
+    done(c.toDataURL('image/png'));
+  }, (e) => done('error ' + e));
+}));
+"""
+
+
+def crop_around(box, window, limit=tb_shot.MAX_PX):
+    """The part of the window to photograph: at most `limit` pixels each way,
+    centered on `box` (x, y, width, height) and kept inside the window."""
+    width, height = min(limit, window[0]), min(limit, window[1])
+    if box is None:
+        cx, cy = window[0] / 2, window[1] / 2
+    else:
+        cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    x = min(max(cx - width / 2, 0), window[0] - width)
+    y = min(max(cy - height / 2, 0), window[1] - height)
+    return {"x": round(x), "y": round(y), "width": width, "height": height}
+
+
+def profile_folder(name):
+    """The profile to copy for a step, or None for a new empty profile."""
+    if name == TEMPORARY:
+        return None
+    return os.path.join(tb_shot.REPO, ".auth", tb_shot.safe_name(name))
+
+
+class Runner:
+    """Does the steps of one Scenario in a running Thunderbird."""
+
+    def __init__(self, tb, labels, strings, out, say=print, settle=0.8):
+        self.tb, self.labels, self.strings, self.out, self.say, self.settle = tb, labels, strings, out, say, settle
+
+    def locate(self, text, role="click", menu=None):
+        ids = label_ids(self.labels, text)
+        menu_ids = label_ids(self.labels, menu) if menu else None
+        texts = sorted({self.strings[i] for i in ids if i in self.strings})
+        found = None
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            found = self.tb.m.js(LOCATE_JS, ids, role, menu_ids, texts)
+            if found:
+                if found.get("matches", 1) > 1:
+                    self.say(f"  note: {found['matches']} elements match \"{text}\"; using {found['id']} "
+                             f"(the first on the page; others: {', '.join(found['others'])})")
+                return found
+            time.sleep(0.25)
+        raise LookupError(f'"{text}" is in no string that shows in the window now (tried {len(ids)} string IDs)')
+
+    def shot(self, path, crop, box):
+        data = self.tb.m.js_async(SHOT_JS, crop, box, tb_shot.OUTLINE_COLOR, tb_shot.OUTLINE_PX)
+        size = tb_shot.save_png(data, path)
+        self.say(f"  {os.path.relpath(path, self.out)}  {size[0]}x{size[1]}")
+
+    def window_size(self):
+        return self.tb.m.js("return [window.innerWidth, window.innerHeight]")
+
+    def do(self, step, before, after):
+        kind, args, m = step.kind, step.args, self.tb.m
+        if kind == "click":
+            box = self.locate(args[0])
+        elif kind == "type":
+            box = self.locate(args[1], "field")
+        elif kind == "press":
+            box = m.js(FOCUS_JS)
+        elif kind == "choose":
+            self.locate(args[0], "menuitem", menu=args[1])
+            box = None  # a menu item is not shown in the window
+        else:
+            raise RuntimeError(f"no code for the step {step.text}")
+        crop = crop_around(box if box and "width" in box else None, self.window_size())
+        self.shot(before, crop, box if box and "width" in box else None)
+        if kind == "click":
+            m.js(CLICK_EL_JS)
+        elif kind == "type":
+            m.js(TYPE_JS, args[0])
+        elif kind == "press":
+            key = KEYS.get(args[0], args[0])
+            m.cmd("WebDriver:PerformActions", {"actions": [{"type": "key", "id": "keyboard", "actions": [
+                {"type": "keyDown", "value": key}, {"type": "keyUp", "value": key}]}]})
+        else:
+            m.js(CHOOSE_JS)
+        time.sleep(self.settle)
+        self.shot(after, crop, None)
+
+
+def run_feature(feature, path, app, out, locale="en-US", say=print, labels=None):
+    """Run a Feature in Thunderbird `app`. Returns the number of screenshots."""
+    if locale != "en-US":
+        raise RuntimeError(f"locale {locale}: only en-US works so far (#8)")
+    labels = labels or read_labels(omni_of(app))
+    strings = read_strings(omni_of(app), locale)
+    plan = shot_plan(feature, path, locale)
+    names = iter(name for name, _ in plan)
+    count = 0
+    for scenario in feature.scenarios:
+        profile = profile_folder(scenario.steps[0].args[0])
+        say(f"Scenario: {scenario.name}")
+        tb = tb_shot.Thunderbird(app, account_profile=profile)
+        try:
+            tb.m.cmd("WebDriver:SetWindowRect", {"width": WINDOW[0], "height": WINDOW[1]})
+            runner = Runner(tb, labels, strings, out, say)
+            for step in scenario.steps[1:]:
+                say(f" {step.text}")
+                try:
+                    runner.do(step, os.path.join(out, next(names)), os.path.join(out, next(names)))
+                except (LookupError, RuntimeError) as e:
+                    raise RuntimeError(f"{path}:{step.line}: {step.text}: {e}") from e
+                count += 2
+        finally:
+            tb.quit()
+    return count
+
+
+def run_command(args):
+    options, files, it = {}, [], iter(args)
+    for a in it:
+        if a in ("--app", "--out", "--locale"):
+            options[a] = next(it, None)
+        else:
+            files.append(a)
+    if not files or not options.get("--app") or not options.get("--out") or None in options.values():
+        sys.exit(__doc__)
+    locale = options.get("--locale", "en-US")
+    try:
+        features = [(f, read_feature(f)) for f in files]
+        labels = read_labels(omni_of(options["--app"]))
+        for path, feature in features:
+            out = os.path.join(options["--out"])
+            total = run_feature(feature, path, options["--app"], out, locale, labels=labels)
+            print(f"{path}: {total} screenshots in {os.path.join(out, slug(os.path.basename(path).removesuffix('.feature')), locale)}")
+    except (FeatureError, RuntimeError, LookupError, OSError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if args and args[0] == "run":
+        return run_command(args[1:])
     if len(args) < 2 or args[0] != "check":
         sys.exit(__doc__)
     failed = False
