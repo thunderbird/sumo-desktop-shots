@@ -12,3 +12,5 @@ jobs:
         run: python3 test_tb_shot.py
       - name: Checklist walker tests
         run: python3 test_walk.py
+      - name: Feature runner tests
+        run: python3 test_tb_run.py
