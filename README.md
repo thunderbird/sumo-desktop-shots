@@ -19,6 +19,8 @@ with `uv run python test_tb_shot.py`.
 `walk.py --web` serves the web app from a sumo-linter checkout. Put that checkout next to
 this one, or set `SUMO_LINTER_WEB` to its `web/` folder.
 
-Releases (`screenshots-<version>`), the wiki index page and issues #39, #40 and #55 to #59
-are still in sumo-linter, and `RELEASE_REPO` in `tb_shot.py` still points there.
+Releases (`screenshots-<version>`) and the wiki index page are still in sumo-linter, and
+`RELEASE_REPO` in `tb_shot.py` still points there. Issues sumo-linter #39, #40 and #55 to #59
+were transferred here on 2026-12-05 as #1 to #7 (#39 is #1, #40 is #2, #55 to #59 are #3 to #7).
+Old numbers in code comments and docstrings mean the sumo-linter numbers; GitHub redirects the links.
 `.auth/` (the signed-in test profile) and `screenshots/` are gitignored. Never commit them.
