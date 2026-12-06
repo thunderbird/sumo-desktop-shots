@@ -259,6 +259,12 @@ def free_port():
         return s.getsockname()[1]
 
 
+# A signed-in profile syncs the contacts of its account, and the Address Book tab
+# opens on "All Address Books", so they show in the shots (#12). Opening on the
+# Personal Address Book keeps them out. A person can still click another book.
+ACCOUNT_RUN_PREFS = {"mail.addr_book.view.startupURI": "jsaddrbook://abook.sqlite"}
+
+
 def user_js(port, offline=True, version=None, extra=None):
     """The prefs of a screenshot profile. No port: no Marionette pref. `extra` is
     a dict of more prefs, for example the language of a run (#8)."""
@@ -366,7 +372,8 @@ class Thunderbird:
         port = free_port()
         # user.js wins over the copy's prefs.js, and it is the copy's own file.
         with open(os.path.join(self.profile, "user.js"), "w", encoding="utf-8") as f:
-            f.write(user_js(port, offline=not real, version=self.version, extra=extra_prefs))
+            prefs = dict(ACCOUNT_RUN_PREFS if real else {}, **(extra_prefs or {}))
+            f.write(user_js(port, offline=not real, version=self.version, extra=prefs))
         # Add-ons for this run, for example a language pack: {file name: path}.
         if extensions:
             os.makedirs(os.path.join(self.profile, "extensions"), exist_ok=True)

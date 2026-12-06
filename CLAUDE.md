@@ -18,7 +18,7 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
     the new window first, and click in a `setTimeout`.
   - Chrome access needs `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`.
 - Tests (they run in CI and need no Thunderbird):
-  - `uv run python test_tb_shot.py` (68)
+  - `uv run python test_tb_shot.py` (69)
   - `uv run python test_walk.py` (39)
   - `uv run python test_tb_run.py` (35)
   - `uv run python test_tb_record.py` (22)
