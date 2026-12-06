@@ -259,8 +259,9 @@ def free_port():
         return s.getsockname()[1]
 
 
-def user_js(port, offline=True, version=None):
-    """The prefs of a screenshot profile. No port: no Marionette pref."""
+def user_js(port, offline=True, version=None, extra=None):
+    """The prefs of a screenshot profile. No port: no Marionette pref. `extra` is
+    a dict of more prefs, for example the language of a run (#8)."""
     prefs = {} if port is None else {"marionette.port": port}
     if version:
         # showWhatsNewPage in a new profile, whose milestone is empty, opens the
@@ -293,6 +294,7 @@ def user_js(port, offline=True, version=None):
             "offline.download.download_messages": 2,
             "offline.send.unsent_messages": 2,
         })
+    prefs.update(extra or {})
     lines = [f"user_pref({json.dumps(k)}, {json.dumps(v)});" for k, v in prefs.items()]
     return "\n".join(lines) + "\n"
 
@@ -334,10 +336,11 @@ class Thunderbird:
 
     With `account_profile`, a temporary copy of that signed-in profile runs
     online (#40). Without it, a new empty profile runs offline, with a dummy
-    account.
+    account. `extra_prefs` and `extensions` (a dict of file name to path, copied
+    into the profile's extensions folder) are for a run in another language (#8).
     """
 
-    def __init__(self, app, expect=None, account_profile=None):
+    def __init__(self, app, expect=None, account_profile=None, extra_prefs=None, extensions=()):
         if expect and not version_matches(version_of(app), expect):
             raise RuntimeError(f"{app} is version {version_of(app)}, not {expect}")
         if not os.path.isfile(binary_of(app)):
@@ -358,7 +361,12 @@ class Thunderbird:
         port = free_port()
         # user.js wins over the copy's prefs.js, and it is the copy's own file.
         with open(os.path.join(self.profile, "user.js"), "w", encoding="utf-8") as f:
-            f.write(user_js(port, offline=not real, version=self.version))
+            f.write(user_js(port, offline=not real, version=self.version, extra=extra_prefs))
+        # Add-ons for this run, for example a language pack: {file name: path}.
+        if extensions:
+            os.makedirs(os.path.join(self.profile, "extensions"), exist_ok=True)
+        for name, path in dict(extensions).items():
+            shutil.copy(path, os.path.join(self.profile, "extensions", name))
         env = dict(os.environ, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1")
         command = [binary_of(app), "-no-remote", "-new-instance", "-profile", self.profile, "--marionette"]
         self.proc = subprocess.Popen(

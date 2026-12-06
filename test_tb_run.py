@@ -7,6 +7,7 @@
     python3 test_tb_run.py
 """
 
+import json
 import os
 import sys
 import tempfile
@@ -16,6 +17,7 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import tb_run  # noqa: E402
+import tb_shot  # noqa: E402
 
 GOOD = """\
 # A comment
@@ -172,6 +174,111 @@ class LabelTests(unittest.TestCase):
             self.assertEqual(tb_run.omni_of(d), os.path.join(d, *sub, "omni.ja"))
         with self.assertRaisesRegex(RuntimeError, "no omni.ja"):
             tb_run.omni_of(tempfile.gettempdir() + "/nothing-here")
+
+
+def make_pack(path, locale="de", low="153.0", high="153.*"):
+    manifest = {"browser_specific_settings": {"gecko": {
+        "id": f"langpack-{locale}@thunderbird.mozilla.org", "strict_min_version": low, "strict_max_version": high}}}
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("manifest.json", json.dumps(manifest))
+        z.writestr(f"localization/{locale}/messenger/a.ftl", "books-pane-create-contact-button = Neuer Kontakt\n")
+
+
+class FakeResponse:
+    def __init__(self, data):
+        self.data = data
+
+    def read(self):
+        return self.data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class LanguagePackTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.dir))
+        self.good = os.path.join(self.dir, "good.xpi")
+        make_pack(self.good)
+        with open(self.good, "rb") as f:
+            self.bytes = f.read()
+
+    def fetcher(self, only):
+        asked = []
+
+        def fetch(url, timeout=0):
+            asked.append(url)
+            if only in url:
+                return FakeResponse(self.bytes)
+            raise OSError("404")
+        fetch.asked = asked
+        return fetch
+
+    def test_the_pack_is_checked(self):
+        tb_run.check_pack(self.good, "de", "153.6.0")
+        with self.assertRaisesRegex(RuntimeError, "not langpack-ja@"):
+            tb_run.check_pack(self.good, "ja", "153.6.0")
+        with self.assertRaisesRegex(RuntimeError, "not 162.0"):
+            tb_run.check_pack(self.good, "de", "162.0")
+        with open(os.path.join(self.dir, "bad.xpi"), "w") as f:
+            f.write("not a zip")
+        with self.assertRaisesRegex(RuntimeError, "not a language pack"):
+            tb_run.check_pack(os.path.join(self.dir, "bad.xpi"), "de", "153.6.0")
+
+    def test_an_esr_pack_is_found_in_the_esr_folder_and_kept(self):
+        fetch = self.fetcher("153.6.0esr")
+        cache = os.path.join(self.dir, "cache")
+        path = tb_run.language_pack("153.6.0", "de", cache=cache, fetch=fetch, say=lambda m: None)
+        self.assertEqual(len(fetch.asked), 2)  # the plain folder first, then esr
+        self.assertTrue(os.path.isfile(path))
+        again = tb_run.language_pack("153.6.0", "de", cache=cache, fetch=fetch, say=lambda m: None)
+        self.assertEqual((again, len(fetch.asked)), (path, 2))  # no new download
+
+    def test_a_missing_pack_names_the_version(self):
+        with self.assertRaisesRegex(RuntimeError, "no language pack xx for Thunderbird 153.6.0"):
+            tb_run.language_pack("153.6.0", "xx", cache=os.path.join(self.dir, "c"), fetch=self.fetcher("never"))
+
+    def test_a_locale_cannot_leave_the_cache_folder(self):
+        fetch = self.fetcher("evil")
+        with self.assertRaises(RuntimeError):
+            tb_run.language_pack("153.6.0", "../evil", cache=os.path.join(self.dir, "c"), fetch=fetch, say=lambda m: None)
+        self.assertFalse(any(".." in u for u in fetch.asked))
+
+    def test_strings_are_read_from_the_pack(self):
+        self.assertEqual(tb_run.read_strings(self.good, "de"),
+                         {("books-pane-create-contact-button", None): "Neuer Kontakt"})
+
+    def test_the_prefs_ask_for_the_locale(self):
+        prefs = tb_run.locale_prefs("de")
+        self.assertEqual(prefs["intl.locale.requested"], "de")
+        self.assertIs(prefs["xpinstall.signatures.required"], False)
+        self.assertIn('user_pref("intl.locale.requested", "de");',
+                      tb_shot.user_js(2829, extra=prefs).splitlines())
+
+    def test_the_pack_is_copied_into_the_profile(self):
+        # The profile folder is made before Thunderbird starts, so a fake program is enough.
+        app = os.path.join(self.dir, "App.app")
+        os.makedirs(os.path.join(app, "Contents", "MacOS"))
+        fake = os.path.join(app, "Contents", "MacOS", "thunderbird")
+        with open(fake, "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(fake, 0o755)
+        made = []
+        real_popen = tb_shot.subprocess.Popen
+
+        def popen(command, **kw):
+            profile = command[command.index("-profile") + 1]
+            made.append(os.listdir(os.path.join(profile, "extensions")))
+            raise RuntimeError("stop here")
+        tb_shot.subprocess.Popen = popen
+        self.addCleanup(lambda: setattr(tb_shot.subprocess, "Popen", real_popen))
+        with self.assertRaisesRegex(RuntimeError, "stop here"):
+            tb_shot.Thunderbird(app, extensions={tb_run.pack_id("de") + ".xpi": self.good})
+        self.assertEqual(made, [["langpack-de@thunderbird.mozilla.org.xpi"]])
 
 
 class CommandTests(unittest.TestCase):

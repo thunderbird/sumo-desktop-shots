@@ -20,7 +20,11 @@ Both shots show the same part of the window, so they compare side by side.
 
 The profile in the first step is the folder .auth/NAME. The name "temporary"
 is a new empty profile with a dummy account, with no sign-in. Only the main
-window is supported so far, and only the locale en-US (#8).
+window is supported so far (#8).
+
+`--locale de` downloads the language pack of the app's version from ftp.mozilla.org
+into .cache/, and starts Thunderbird in German. It needs an app that accepts an
+unsigned pack, such as an ESR build.
 
 A file uses a small part of Gherkin:
 
@@ -36,10 +40,14 @@ A line that starts with # is a comment. Quote a value with double quotes. Inside
 quotes, write \\" for a quote and \\\\ for a backslash.
 """
 
+import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import time
+import urllib.request
 import zipfile
 from collections import namedtuple
 
@@ -236,6 +244,74 @@ def shot_plan(feature, path, locale="en-US"):
             for phase in ("before", "after"):
                 plan.append((os.path.join(folder, f"{n:02d}-{phase}-{label}.png"), step))
     return plan
+
+
+# --- Another language (#8) ----------------------------------------------------
+# A language pack is an add-on. Thunderbird starts in its language when the pack
+# is in the profile's extensions folder and the profile asks for the locale.
+
+PACK_URL = "https://ftp.mozilla.org/pub/thunderbird/releases/{version}/linux-x86_64/xpi/{locale}.xpi"
+CACHE = os.path.join(tb_shot.REPO, ".cache", "langpacks")
+
+
+def pack_id(locale):
+    return f"langpack-{locale}@thunderbird.mozilla.org"
+
+
+def locale_prefs(locale):
+    """Prefs that start Thunderbird in `locale` with an unsigned language pack."""
+    return {
+        "intl.locale.requested": locale,
+        "intl.locale.matchOS": False,
+        "extensions.autoDisableScopes": 0,
+        "extensions.enabledScopes": 15,
+        "xpinstall.signatures.required": False,
+        "extensions.langpacks.signatures.required": False,
+    }
+
+
+def check_pack(path, locale, version):
+    """Make sure that the file is the language pack of `locale` for this version."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            gecko = json.loads(z.read("manifest.json"))["browser_specific_settings"]["gecko"]
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+        raise RuntimeError(f"{path} is not a language pack: {e}") from e
+    if gecko.get("id") != pack_id(locale):
+        raise RuntimeError(f"{path} is the pack {gecko.get('id')}, not {pack_id(locale)}")
+    def major(v, default):
+        head = v.split(".")[0]
+        return int(head) if head.isdigit() else default
+    if not (major(gecko.get("strict_min_version", "0"), 0) <= major(version, 0) <= major(gecko.get("strict_max_version", "9999"), 9999)):
+        raise RuntimeError(f"{path} is for Thunderbird {gecko.get('strict_min_version')} to {gecko.get('strict_max_version')}, not {version}")
+
+
+def language_pack(version, locale, cache=CACHE, fetch=urllib.request.urlopen, say=print):
+    """The path of the language pack of `locale` for Thunderbird `version`.
+
+    The pack is downloaded once and kept in .cache/. An ESR release is in a
+    folder with "esr" after the version, so both names are tried.
+    """
+    locale = tb_shot.safe_name(locale)
+    path = os.path.join(cache, f"thunderbird-{version}-{locale}.xpi")
+    if not os.path.isfile(path):
+        os.makedirs(cache, exist_ok=True)
+        for folder in (version, version + "esr"):
+            url = PACK_URL.format(version=folder, locale=locale)
+            try:
+                with fetch(url, timeout=60) as response:
+                    data = response.read()
+            except OSError:
+                continue
+            say(f"downloaded {url}")
+            with tempfile.NamedTemporaryFile(dir=cache, delete=False, suffix=".part") as f:
+                f.write(data)
+            os.replace(f.name, path)
+            break
+        else:
+            raise RuntimeError(f"no language pack {locale} for Thunderbird {version} on ftp.mozilla.org")
+    check_pack(path, locale, version)
+    return path
 
 
 # --- Running the steps in Thunderbird ------------------------------------------
@@ -480,18 +556,25 @@ class Runner:
 
 def run_feature(feature, path, app, out, locale="en-US", say=print, labels=None):
     """Run a Feature in Thunderbird `app`. Returns the number of screenshots."""
-    if locale != "en-US":
-        raise RuntimeError(f"locale {locale}: only en-US works so far (#8)")
     labels = labels or read_labels(omni_of(app))
-    strings = read_strings(omni_of(app), locale)
+    pack = None
+    if locale == "en-US":
+        strings = read_strings(omni_of(app), locale)
+    else:
+        pack = language_pack(tb_shot.version_of(app), locale, say=say)
+        strings = read_strings(pack, locale)
     plan = shot_plan(feature, path, locale)
     names = iter(name for name, _ in plan)
     count = 0
     for scenario in feature.scenarios:
         profile = profile_folder(scenario.steps[0].args[0])
         say(f"Scenario: {scenario.name}")
-        tb = tb_shot.Thunderbird(app, account_profile=profile)
+        extra = {"extra_prefs": locale_prefs(locale), "extensions": {pack_id(locale) + ".xpi": pack}} if pack else {}
+        tb = tb_shot.Thunderbird(app, account_profile=profile, **extra)
         try:
+            shown = tb.locale()
+            if shown != locale:
+                raise RuntimeError(f"Thunderbird shows {shown}, not {locale}: the language pack did not load")
             tb.m.cmd("WebDriver:SetWindowRect", {"width": WINDOW[0], "height": WINDOW[1]})
             runner = Runner(tb, labels, strings, out, say)
             for step in scenario.steps[1:]:
