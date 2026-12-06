@@ -408,6 +408,18 @@ function isShown(el) {
   const cs = w.getComputedStyle(el);
   return cs.visibility != 'hidden' && cs.display != 'none';
 }
+// The pane that holds an element: its nearest parent that is bigger than the element
+// and at least 200 pixels each way, such as the contact form around a Save button.
+function paneOf(el, ox, oy) {
+  const own = el.getBoundingClientRect();
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const r = p.getBoundingClientRect();
+    if (r.width >= 200 && r.height >= 200 && r.width > own.width && r.height > own.height) {
+      return { x: ox + r.x, y: oy + r.y, width: r.width, height: r.height };
+    }
+  }
+  return null;
+}
 """
 
 # The element for a list of [string ID, attribute]. It is kept in
@@ -461,13 +473,13 @@ for (const { doc, ox, oy } of documents()) {
 }
 if (!found.length) return null;
 const { el, ox, oy } = found[0];
-window.__tbRun = { el };
+window.__tbRun = { el, shown: el };
 const named = (f) => f.el.getAttribute('data-l10n-id') || f.el.id || f.el.localName;
 const note = { matches: found.length, id: named(found[0]), others: found.slice(1, 4).map(named) };
 if (role == 'menuitem') return Object.assign({ menu: true }, note);
 el.scrollIntoView({ block: 'nearest' });
 const r = el.getBoundingClientRect();
-return Object.assign({ x: ox + r.x, y: oy + r.y, width: r.width, height: r.height }, note);
+return Object.assign({ x: ox + r.x, y: oy + r.y, width: r.width, height: r.height, pane: paneOf(el, ox, oy) }, note);
 """
 
 # The element that has the keyboard focus, for a key press.
@@ -479,8 +491,16 @@ while (el && el.contentDocument && el.contentDocument.activeElement) {
   el = el.contentDocument.activeElement;
 }
 if (!el || el == document.body || el == document.documentElement) return null;
+window.__tbRun = Object.assign(window.__tbRun || {}, { shown: el });
 const r = el.getBoundingClientRect();
-return { x: ox + r.x, y: oy + r.y, width: r.width, height: r.height, id: el.localName };
+return { x: ox + r.x, y: oy + r.y, width: r.width, height: r.height, id: el.localName, pane: paneOf(el, ox, oy) };
+"""
+
+# True when the element of the step has gone from the window, such as a Save button
+# after the form closes.
+GONE_JS = DOCS_JS + """
+const el = window.__tbRun && window.__tbRun.shown;
+return !!el && (!el.isConnected || !isShown(el));
 """
 
 # A click that the element's own handlers see. It runs after the script
@@ -536,18 +556,43 @@ window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
 """
 
 
-def crop_around(box, window, limit=tb_shot.MAX_PX):
+def crop_start(box_start, box_size, pane_start, pane_size, window, size):
+    """Where a crop of `size` pixels starts on one axis. Without a pane, the crop is
+    centered on the box. With a pane that fits in the crop, it is centered on the pane.
+    With a bigger pane, it starts at the pane's edge if the box is in the first
+    `size` pixels, so that the pane is not cut on that side."""
+    start = box_start + box_size / 2 - size / 2
+    if pane_start is not None:
+        if pane_size <= size:
+            start = pane_start + pane_size / 2 - size / 2
+        elif box_start >= pane_start and box_start + box_size <= pane_start + size:
+            start = pane_start
+    return round(min(max(start, 0), window - size))
+
+
+def crop_around(box, window, limit=tb_shot.MAX_PX, pane=None):
     """The part of the window to photograph: at most `limit` pixels each way,
-    centered on `box` (x, y, width, height) and kept inside the window. With no
-    box, the top left corner of the window, where Thunderbird's navigation is."""
+    around `box` (x, y, width, height) and kept inside the window. `pane` is the
+    box of the pane that holds `box` (see crop_start). With no box, the top left
+    corner of the window, where Thunderbird's navigation is."""
     width, height = min(limit, window[0]), min(limit, window[1])
     if box is None:
         return {"x": 0, "y": 0, "width": width, "height": height}
-    else:
-        cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-    x = min(max(cx - width / 2, 0), window[0] - width)
-    y = min(max(cy - height / 2, 0), window[1] - height)
-    return {"x": round(x), "y": round(y), "width": width, "height": height}
+    p = {"x": None, "y": None, "width": 0, "height": 0}
+    if pane:
+        # Only the part of the pane that is in the window counts.
+        left, top = max(pane["x"], 0), max(pane["y"], 0)
+        p = {"x": left, "y": top, "width": min(pane["x"] + pane["width"], window[0]) - left,
+             "height": min(pane["y"] + pane["height"], window[1]) - top}
+    return {"x": crop_start(box["x"], box["width"], p["x"], p["width"], window[0], width),
+            "y": crop_start(box["y"], box["height"], p["y"], p["height"], window[1], height),
+            "width": width, "height": height}
+
+
+def crop_pane_top(pane, window, limit=tb_shot.MAX_PX):
+    """The top left of a pane, for the picture after a step that removed its element."""
+    return crop_around({"x": max(pane["x"], 0), "y": max(pane["y"], 0), "width": 1, "height": 1},
+                       window, limit, pane)
 
 
 def profile_folder(name):
@@ -600,8 +645,10 @@ class Runner:
             box = None  # a menu item is not shown in the window
         else:
             raise RuntimeError(f"no code for the step {step.text}")
-        crop = crop_around(box if box and "width" in box else None, self.window_size())
-        self.shot(before, crop, box if box and "width" in box else None)
+        box = box if box and "width" in box else None
+        window = self.window_size()
+        crop = crop_around(box, window, pane=box and box.get("pane"))
+        self.shot(before, crop, box)
         if kind == "click":
             m.js(CLICK_EL_JS)
         elif kind == "type":
@@ -611,6 +658,10 @@ class Runner:
         else:
             m.js(CHOOSE_JS)
         time.sleep(self.settle)
+        # If the element has gone (a Save button after the form closes), its old place
+        # is empty. Show the top of its pane, where the result is.
+        if box and box.get("pane") and m.js(GONE_JS):
+            crop = crop_pane_top(box["pane"], window)
         self.shot(after, crop, None)
 
 

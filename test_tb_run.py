@@ -321,6 +321,32 @@ class KeyTests(unittest.TestCase):
     def test_a_step_without_an_element_shows_the_top_left(self):
         self.assertEqual(tb_run.crop_around(None, (1280, 800)), {"x": 0, "y": 0, "width": 620, "height": 620})
 
+    def test_a_small_pane_is_centered_in_the_crop(self):
+        # A books list 285 px wide: the crop is centered on it, then kept inside the window (#12).
+        pane = {"x": 45, "y": 80, "width": 285, "height": 700}
+        box = {"x": 100, "y": 100, "width": 100, "height": 30}
+        self.assertEqual(tb_run.crop_around(box, (1280, 800), pane=pane), {"x": 0, "y": 80, "width": 620, "height": 620})
+
+    def test_a_crop_starts_at_the_edge_of_a_big_pane_that_holds_the_box(self):
+        # A form 995 px wide: a field near its start must not cut the left side of the form (#12).
+        pane = {"x": 285, "y": 80, "width": 995, "height": 700}
+        field = {"x": 400, "y": 150, "width": 260, "height": 30}
+        self.assertEqual(tb_run.crop_around(field, (1280, 800), pane=pane), {"x": 285, "y": 80, "width": 620, "height": 620})
+
+    def test_a_box_far_from_the_start_of_a_big_pane_is_centered(self):
+        pane = {"x": 285, "y": 80, "width": 995, "height": 700}
+        save = {"x": 1150, "y": 700, "width": 100, "height": 40}
+        self.assertEqual(tb_run.crop_around(save, (1280, 800), pane=pane), {"x": 660, "y": 180, "width": 620, "height": 620})
+
+    def test_only_the_part_of_a_pane_in_the_window_counts(self):
+        pane = {"x": 285, "y": -300, "width": 995, "height": 2000}
+        field = {"x": 400, "y": 150, "width": 260, "height": 30}
+        self.assertEqual(tb_run.crop_around(field, (1280, 800), pane=pane)["y"], 0)
+
+    def test_the_picture_after_a_removed_element_shows_the_top_of_its_pane(self):
+        pane = {"x": 285, "y": 80, "width": 995, "height": 700}
+        self.assertEqual(tb_run.crop_pane_top(pane, (1280, 800)), {"x": 285, "y": 80, "width": 620, "height": 620})
+
     def test_a_crop_stays_inside_the_window(self):
         box = {"x": 1200, "y": 700, "width": 60, "height": 30}
         crop = tb_run.crop_around(box, (1280, 800))
