@@ -281,6 +281,44 @@ class LanguagePackTests(unittest.TestCase):
         self.assertEqual(made, [["langpack-de@thunderbird.mozilla.org.xpi"]])
 
 
+class KeyTests(unittest.TestCase):
+    def test_keys_and_shortcuts_get_one_spelling(self):
+        for spec, name in (("Enter", "Enter"), ("esc", "Escape"), ("ctrl+2", "Ctrl+2"), ("Cmd+Shift+k", "Cmd+Shift+K"),
+                           ("shift+ctrl+K", "Ctrl+Shift+K"), ("Alt+F4", "Alt+F4"), ("a", "A"), ("Ctrl++", "Ctrl++"),
+                           ("Option+Left", "Alt+Left"), ("Control+Space", "Ctrl+Space")):
+            with self.subTest(spec):
+                self.assertEqual(tb_run.parse_key(spec)[0], name)
+
+    def test_mistakes_in_a_shortcut_are_named(self):
+        for spec, message in (("Hyper+a", "not a modifier"), ("Ctrl+Foo", "not a key"), ("Ctrl+", "not a key")):
+            with self.subTest(spec):
+                with self.assertRaisesRegex(ValueError, message):
+                    tb_run.parse_key(spec)
+
+    def test_a_bad_shortcut_in_a_file_names_the_line(self):
+        text = GOOD.replace('I press "Enter"', 'I press "Ctrl+Foo"')
+        with self.assertRaisesRegex(tb_run.FeatureError, r"x\.feature:8: .*not a key"):
+            tb_run.parse_feature(text, "x.feature")
+
+    def test_modifiers_go_down_first_and_up_last(self):
+        (chain,) = tb_run.key_actions("Ctrl+Shift+k")
+        kinds = [(a["type"], a["value"]) for a in chain["actions"]]
+        self.assertEqual(kinds, [("keyDown", "\ue009"), ("keyDown", "\ue008"), ("keyDown", "k"),
+                                 ("keyUp", "k"), ("keyUp", "\ue008"), ("keyUp", "\ue009")])
+
+    def test_a_plain_key_has_no_modifier(self):
+        (chain,) = tb_run.key_actions("Enter")
+        self.assertEqual([a["type"] for a in chain["actions"]], ["keyDown", "keyUp"])
+
+    def test_a_step_without_an_element_shows_the_top_left(self):
+        self.assertEqual(tb_run.crop_around(None, (1280, 800)), {"x": 0, "y": 0, "width": 620, "height": 620})
+
+    def test_a_crop_stays_inside_the_window(self):
+        box = {"x": 1200, "y": 700, "width": 60, "height": 30}
+        crop = tb_run.crop_around(box, (1280, 800))
+        self.assertEqual((crop["x"] + crop["width"], crop["y"] + crop["height"]), (1280, 800))
+
+
 class CommandTests(unittest.TestCase):
     def test_check_reports_a_bad_file_and_still_reads_the_rest(self):
         import tempfile

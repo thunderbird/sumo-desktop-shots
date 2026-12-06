@@ -34,6 +34,7 @@ A file uses a small part of Gherkin:
         When I click "Address Book"
         And I type "Jane" into "First name"
         And I press "Enter"
+        And I press "Ctrl+2"
         And I choose "Settings" from the "Tools" menu
 
 A line that starts with # is a comment. Quote a value with double quotes. Inside
@@ -72,7 +73,7 @@ VERB_HELP = [
     "Thunderbird is started with profile NAME",
     'I click "LABEL"',
     'I type "TEXT" into "FIELD"',
-    'I press "KEY"',
+    'I press "KEY" (a key, or a shortcut such as Ctrl+2)',
     'I choose "ITEM" from the "MENU" menu',
 ]
 
@@ -85,6 +86,58 @@ def unquote(text):
     return re.sub(r"\\(.)", r"\1", text)
 
 
+# Keys and shortcuts (#8). A shortcut is modifiers and a key, joined with +:
+# Ctrl+2, Cmd+Shift+K, Alt+F4. The modifiers are written as they are, so a macOS
+# file says Cmd and a Windows file says Ctrl. They are not changed for you.
+MODIFIERS = {"ctrl": ("Ctrl", "\ue009"), "control": ("Ctrl", "\ue009"), "alt": ("Alt", "\ue00a"),
+             "option": ("Alt", "\ue00a"), "shift": ("Shift", "\ue008"), "cmd": ("Cmd", "\ue03d"),
+             "command": ("Cmd", "\ue03d"), "meta": ("Cmd", "\ue03d")}
+MODIFIER_ORDER = ("Ctrl", "Alt", "Cmd", "Shift")  # reads Ctrl+Shift+K on Windows, Cmd+Shift+K on a Mac
+NAMED_KEYS = {"enter": ("Enter", "\ue007"), "return": ("Enter", "\ue007"), "tab": ("Tab", "\ue004"),
+              "escape": ("Escape", "\ue00c"), "esc": ("Escape", "\ue00c"), "backspace": ("Backspace", "\ue003"),
+              "delete": ("Delete", "\ue017"), "del": ("Delete", "\ue017"), "space": ("Space", " "),
+              "up": ("Up", "\ue013"), "down": ("Down", "\ue015"), "left": ("Left", "\ue012"),
+              "right": ("Right", "\ue014"), "home": ("Home", "\ue011"), "end": ("End", "\ue010"),
+              "pageup": ("PageUp", "\ue00e"), "pagedown": ("PageDown", "\ue00f")}
+NAMED_KEYS.update({f"f{n}": (f"F{n}", chr(0xE031 + n - 1)) for n in range(1, 13)})
+
+
+def parse_key(spec):
+    """A key or shortcut. Returns (name, [modifier codes], key code), where the
+    name is the same shortcut in one fixed spelling, such as "Ctrl+Shift+K".
+    Raises ValueError for a mistake."""
+    if spec == "+":
+        mods, key = [], "+"
+    elif spec.endswith("++"):  # the plus key itself, as in Ctrl++
+        mods, key = [m for m in spec[:-2].split("+") if m], "+"
+    else:
+        *mods, key = spec.split("+")
+    found = {}
+    for m in mods:
+        if m.lower() not in MODIFIERS:
+            raise ValueError(f'"{m}" is not a modifier in "{spec}". Modifiers are Ctrl, Alt, Shift and Cmd')
+        name, code = MODIFIERS[m.lower()]
+        found[name] = code
+    if key.lower() in NAMED_KEYS:
+        label, code = NAMED_KEYS[key.lower()]
+    elif len(key) == 1:
+        label, code = key.upper(), key.lower() if mods else key
+    else:
+        raise ValueError(f'"{key}" is not a key in "{spec}". Use a name such as Enter, Tab, Escape, F5 or PageDown, or one character')
+    ordered = [m for m in MODIFIER_ORDER if m in found]
+    return "+".join(ordered + [label]), [found[m] for m in ordered], code
+
+
+def key_actions(spec):
+    """The WebDriver actions that press a key or shortcut: modifiers down, the
+    key down and up, modifiers up."""
+    _, modifiers, code = parse_key(spec)
+    down = [{"type": "keyDown", "value": m} for m in modifiers]
+    up = [{"type": "keyUp", "value": m} for m in reversed(modifiers)]
+    return [{"type": "key", "id": "keyboard",
+             "actions": down + [{"type": "keyDown", "value": code}, {"type": "keyUp", "value": code}] + up}]
+
+
 def parse_step(text, where):
     for kind, pattern in VERBS:
         m = pattern.match(text)
@@ -92,6 +145,11 @@ def parse_step(text, where):
             args = tuple(unquote(g) for g in m.groups() if g is not None)
             if not all(args):
                 raise FeatureError(f"{where}: an empty value in: {text}")
+            if kind == "press":
+                try:
+                    parse_key(args[0])
+                except ValueError as e:
+                    raise FeatureError(f"{where}: {e}") from e
             return kind, args
     raise FeatureError(f"{where}: no step like that: {text}\n  Steps are: " + "; ".join(VERB_HELP))
 
@@ -316,7 +374,6 @@ def language_pack(version, locale, cache=CACHE, fetch=urllib.request.urlopen, sa
 
 # --- Running the steps in Thunderbird ------------------------------------------
 
-KEYS = {"Enter": "\ue007", "Tab": "\ue004", "Escape": "\ue00c", "Backspace": "\ue003"}
 TEMPORARY = "temporary"
 WINDOW = (1280, 800)  # wide enough for the address book editor; the shots are at most 620 px
 
@@ -477,10 +534,11 @@ window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
 
 def crop_around(box, window, limit=tb_shot.MAX_PX):
     """The part of the window to photograph: at most `limit` pixels each way,
-    centered on `box` (x, y, width, height) and kept inside the window."""
+    centered on `box` (x, y, width, height) and kept inside the window. With no
+    box, the top left corner of the window, where Thunderbird's navigation is."""
     width, height = min(limit, window[0]), min(limit, window[1])
     if box is None:
-        cx, cy = window[0] / 2, window[1] / 2
+        return {"x": 0, "y": 0, "width": width, "height": height}
     else:
         cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     x = min(max(cx - width / 2, 0), window[0] - width)
@@ -545,9 +603,7 @@ class Runner:
         elif kind == "type":
             m.js(TYPE_JS, args[0])
         elif kind == "press":
-            key = KEYS.get(args[0], args[0])
-            m.cmd("WebDriver:PerformActions", {"actions": [{"type": "key", "id": "keyboard", "actions": [
-                {"type": "keyDown", "value": key}, {"type": "keyUp", "value": key}]}]})
+            m.cmd("WebDriver:PerformActions", {"actions": key_actions(args[0])})
         else:
             m.js(CHOOSE_JS)
         time.sleep(self.settle)

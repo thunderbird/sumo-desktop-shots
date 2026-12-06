@@ -15,7 +15,8 @@
 The script starts Thunderbird (the profile NAME in .auth/, or "temporary", a new
 empty profile) and watches the main window. Click and type as you would for a
 SUMO article. Close Thunderbird to stop. The script then writes one step for
-each click, each field that you typed in, and each Enter or Escape key. With
+each click, each field that you typed in, each Enter, Escape or function key, and each
+shortcut such as Ctrl+2 or Cmd+K. The modifiers are written as you pressed them. With
 --replay DIR it runs the new file once through tb_run.py, and saves the
 screenshots in DIR, to prove that the file replays.
 
@@ -34,7 +35,10 @@ from datetime import date
 import tb_run
 import tb_shot
 
-KEYS = ("Enter", "Escape")  # Tab is not recorded: it only moves the focus.
+# Keys that are recorded without a modifier. Tab, the arrows and Backspace are not:
+# they edit or move around, and a person does not mean them as a step.
+BARE_KEYS = ("Enter", "Escape") + tuple(f"F{n}" for n in range(1, 13))
+ARROWS = {"ArrowUp": "Up", "ArrowDown": "Down", "ArrowLeft": "Left", "ArrowRight": "Right", " ": "Space"}
 ATTRIBUTES = (None, "label", "title", "aria-label", "placeholder")
 
 # Hooks every document of the main window, then returns the events since the last
@@ -42,6 +46,7 @@ ATTRIBUTES = (None, "label", "title", "aria-label", "placeholder")
 HOOK_JS = tb_run.DOCS_JS + """
 const CLICKABLE = 'button, toolbarbutton, a, menuitem, [role=button], [role=tab], tab, input[type=button], input[type=submit]';
 const FIELD = 'input, textarea, search-textbox, [contenteditable]';
+const BARE = ['Enter', 'Escape', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'];
 const queue = window.__tbRec = window.__tbRec || [];
 const hooked = window.__tbRecDocs = window.__tbRecDocs || new WeakSet();
 function words(el) {
@@ -93,8 +98,14 @@ if (!window.__tbRecHandler) {
       queue.push({ kind: 'type', value: 'value' in f ? f.value : f.textContent,
                    secret: f.type == 'password', labels: fieldLabels(f),
                    key: (f.id || '') + '|' + fieldLabels(f).map((l) => l.ids.join()).join('|') });
-    } else if (ev.type == 'keydown' && ['Enter', 'Escape'].includes(ev.key)) {
-      queue.push({ kind: 'key', key: ev.key });
+    } else if (ev.type == 'keydown') {
+      const mod = ev.ctrlKey || ev.altKey || ev.metaKey;
+      if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Dead', 'Process', 'Unidentified'].includes(ev.key)) return;
+      // Option alone types letters such as é on a Mac.
+      if (ev.altKey && !ev.ctrlKey && !ev.metaKey && el.closest(FIELD)) return;
+      if (!mod && !BARE.includes(ev.key)) return;
+      queue.push({ kind: 'key', key: ev.key, code: ev.code, ctrl: ev.ctrlKey, alt: ev.altKey,
+                   shift: ev.shiftKey, meta: ev.metaKey });
     }
   };
 }
@@ -137,6 +148,23 @@ def english(info, labels, strings):
     return None
 
 
+def key_spec(event):
+    """The shortcut that a key event is, such as "Ctrl+2", or None."""
+    key, code = event["key"], event.get("code", "")
+    mods = [name for name, on in (("Ctrl", event.get("ctrl")), ("Alt", event.get("alt")),
+                                  ("Cmd", event.get("meta")), ("Shift", event.get("shift"))) if on]
+    if mods and code.startswith("Key") and len(code) == 4:
+        key = code[3]  # the key, not the character that Option or Shift made
+    elif mods and code.startswith("Digit") and len(code) == 6:
+        key = code[5]
+    key = ARROWS.get(key, key)
+    spec = "+".join(mods + [key])
+    try:
+        return tb_run.parse_key(spec)[0]
+    except ValueError:
+        return None
+
+
 def merge_events(events):
     """Join the keystrokes in one field into one event with the last value."""
     merged = []
@@ -173,7 +201,9 @@ def build_steps(events, labels, strings):
                 continue  # the person cleared the field again
             steps.append((comments, f"I type {quote(value)} into {quote(field)}"))
         elif event["kind"] == "key":
-            steps.append(([], f"I press {quote(event['key'])}"))
+            spec = key_spec(event)
+            if spec:
+                steps.append(([], f"I press {quote(spec)}"))
     return steps
 
 

@@ -78,6 +78,18 @@ class StepTests(unittest.TestCase):
     def test_keys(self):
         self.assertEqual(self.steps([{"kind": "key", "key": "Enter"}]), [([], 'I press "Enter"')])
 
+    def test_shortcuts_use_the_key_not_the_character(self):
+        cases = ({"key": "2", "code": "Digit2", "ctrl": True}, "Ctrl+2"), ({"key": "K", "code": "KeyK", "meta": True, "shift": True}, "Cmd+Shift+K"), \
+            ({"key": "å", "code": "KeyA", "alt": True}, "Alt+A"), ({"key": "ArrowUp", "ctrl": True}, "Ctrl+Up"), \
+            ({"key": "F5"}, "F5"), ({"key": " ", "ctrl": True}, "Ctrl+Space")
+        for event, spec in cases:
+            with self.subTest(spec):
+                self.assertEqual(tb_record.key_spec(dict(event, kind="key")), spec)
+                self.assertEqual(self.steps([dict(event, kind="key")]), [([], f'I press "{spec}"')])
+
+    def test_a_key_that_is_no_step_is_dropped(self):
+        self.assertEqual(self.steps([{"kind": "key", "key": "Hyper", "ctrl": True, "code": ""}]), [])
+
     def test_quotes_are_escaped(self):
         self.assertEqual(tb_record.quote('Say "hi" \\'), '"Say \\"hi\\" \\\\"')
         text = tb_record.feature_text("A", "temporary", [([], 'I click ' + tb_record.quote('A "b" c'))])
