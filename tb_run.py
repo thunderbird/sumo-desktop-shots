@@ -208,12 +208,16 @@ FTL_ATTRIBUTE = re.compile(r"^[ \t]+\.([\w-]+) =[ \t]*(.*)$")
 
 
 def omni_of(app):
-    """The omni.ja file of a Thunderbird application."""
-    for sub in (("Contents", "Resources"), ()):
-        path = os.path.join(app, *sub, "omni.ja")
+    """The omni.ja file of a Thunderbird application: a macOS .app bundle, or on
+    Windows and Linux the program itself, which has omni.ja in its folder."""
+    folders = [os.path.join(app, "Contents", "Resources"), app]
+    if os.path.isfile(app):
+        folders.append(os.path.dirname(os.path.realpath(app)))
+    for folder in folders:
+        path = os.path.join(folder, "omni.ja")
         if os.path.isfile(path):
             return path
-    raise RuntimeError(f"no omni.ja in {app}")
+    raise RuntimeError(f"no omni.ja for {app}")
 
 
 def read_ftl_strings(text):

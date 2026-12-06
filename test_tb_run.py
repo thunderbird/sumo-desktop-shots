@@ -175,6 +175,14 @@ class LabelTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no omni.ja"):
             tb_run.omni_of(tempfile.gettempdir() + "/nothing-here")
 
+    def test_omni_is_found_next_to_the_program_on_windows_and_linux(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(d))
+        for name in ("omni.ja", "thunderbird", "thunderbird.exe"):
+            open(os.path.join(d, name), "w").close()
+        for program in ("thunderbird", "thunderbird.exe"):
+            self.assertEqual(os.path.realpath(tb_run.omni_of(os.path.join(d, program))), os.path.realpath(os.path.join(d, "omni.ja")))
+
 
 def make_pack(path, locale="de", low="153.0", high="153.*"):
     manifest = {"browser_specific_settings": {"gecko": {
