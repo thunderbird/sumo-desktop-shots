@@ -4,7 +4,7 @@
 
 """Tests for tb_shot.py (#39). Standard library only, and no Thunderbird.
 
-    python3 tools/checklist/test_tb_shot.py
+    python3 test_tb_shot.py
 
 What needs Thunderbird, finding a setting and drawing it, was tested by hand
 against Thunderbird 159 on macOS; see #39. The tour's clicks and screenshots

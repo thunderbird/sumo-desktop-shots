@@ -9,7 +9,7 @@
 
 """Walk through the unchecked items of a GitHub checklist (sumo-linter #30).
 
-    uv run tools/checklist/walk.py URL [--dry-run] [--web DIR]
+    uv run walk.py URL [--dry-run] [--web DIR]
         [--shots DIR --thunderbird APP [--expect VERSION] [--real-account]]
 
 URL is an issue comment, for example
@@ -64,7 +64,7 @@ the web app only: save or copy the text from there. Build the linter first with
 tools/build-web.sh, or the page shows only the preview.
 
 `--shots DIR --thunderbird APP` also takes a screenshot of the setting that
-each item is about (#39), with tools/checklist/tb_shot.py, and saves it as
+each item is about (#39), with tb_shot.py, and saves it as
 DIR/<heading>-item-<N>.png. The setting is found by its 159 text: the text
 after `→`, or the possible 159 text, or `(shot: "TEXT")` anywhere in the
 item, which wins over both. tb_shot.py runs a second Thunderbird with an empty
@@ -97,7 +97,7 @@ the signed-in test account of `tb_shot.py login` instead of a dummy one (#40).
 
 It uses the `gh` command (signed in with `gh auth login`), so it needs no
 token of its own. Python standard library only, so `uv run` installs nothing
-(#32). `python3 -I tools/checklist/walk.py …` works too.
+(#32). `python3 -I walk.py …` works too.
 """
 
 import http.server
@@ -122,7 +122,10 @@ GUESS = re.compile(r'\(possible 159 text: "(.*)"\)\s*$')
 SHOT = re.compile(r'\(?\bshot: "(.*?)"\)?')
 NEW = re.compile(r'^Line \d+: ".*?" → "(.*?)"')
 LINE = re.compile(r'^Line (\d+):(?: "(.*?)"(?= →| \(| shot: "|$))?')
-WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "web")
+# The web app lives in the sumo-linter repository, not here: a checkout next to this one,
+# or the folder named by SUMO_LINTER_WEB.
+WEB = os.environ.get("SUMO_LINTER_WEB") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sumo-linter", "web")
 
 
 def parse_url(url):
@@ -271,7 +274,7 @@ def open_file(path):
 
 
 class Shots:
-    """Screenshots of each item's setting, by tools/checklist/tb_shot.py (#39).
+    """Screenshots of each item's setting, by tb_shot.py (#39).
 
     One `tb_shot.py session` runs for the whole walk, with its own Thunderbird.
     A separate program, because walk.py must stay one file (#32).
@@ -687,7 +690,7 @@ def main():
             app.start()
             print(f"Web app: {app.url}")
             if not os.path.isfile(os.path.join(WEB, "sumo_lint_wasm.wasm")):
-                print("The linter is not built, so the page shows only the preview. Run tools/build-web.sh.")
+                print("The linter is not built, so the page shows only the preview. Run tools/build-web.sh in sumo-linter.")
             webbrowser.open(app.url)
         if shots_dir:
             os.makedirs(shots_dir, exist_ok=True)

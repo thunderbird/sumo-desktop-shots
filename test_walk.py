@@ -4,7 +4,7 @@
 
 """Tests for walk.py. Standard library only; GitHub is replaced by a fake store.
 
-    python3 tools/checklist/test_walk.py
+    python3 test_walk.py
 """
 
 import json

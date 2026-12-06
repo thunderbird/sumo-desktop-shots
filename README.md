@@ -1,0 +1,24 @@
+# sumo-desktop-shots
+
+Screenshots of Thunderbird desktop settings for SUMO (support.mozilla.org) articles.
+Moved out of [thunderbird/sumo-linter](https://github.com/thunderbird/sumo-linter),
+where `tools/checklist/` held it. History is kept.
+
+| File | What it does |
+|---|---|
+| `tb_shot.py` | Starts a second Thunderbird (temp profile, Marionette). `shot` and `session` outline one setting, `tour` clicks through every Settings and Account Settings pane, `publish` zips a tour into a GitHub release, `wiki` writes the side-by-side index page. Standard library only. |
+| `walk.py` | Walks the unchecked items of a GitHub checklist. With `--shots` it runs `tb_shot.py session` as a child. |
+| `tour-items-*.tsv` | The items whose label ends with an ellipsis, per Thunderbird major version, by element ID. |
+| `test_tb_shot.py`, `test_walk.py` | Tests with a fake Marionette server and a fake GitHub. No Thunderbird needed. |
+| `docs/firefox-mcp-screenshot-test.md` | Why firefox-mcp is only for exploring, not for tours (sumo-linter #63). |
+
+Run any script with `uv run`, for example
+`uv run tb_shot.py tour --app /Applications/Thunderbird.app --out screenshots`, and the tests
+with `uv run python test_tb_shot.py`.
+
+`walk.py --web` serves the web app from a sumo-linter checkout. Put that checkout next to
+this one, or set `SUMO_LINTER_WEB` to its `web/` folder.
+
+Releases (`screenshots-<version>`), the wiki index page and issues #39, #40 and #55 to #59
+are still in sumo-linter, and `RELEASE_REPO` in `tb_shot.py` still points there.
+`.auth/` (the signed-in test profile) and `screenshots/` are gitignored. Never commit them.

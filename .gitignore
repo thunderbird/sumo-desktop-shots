@@ -1,0 +1,7 @@
+# Thunderbird screenshot tours (#55), published as GitHub release assets, never committed
+/screenshots/
+
+# Browser profile of the signed-in test account (tb_shot.py login). Holds OAuth tokens. MUST NOT be committed.
+/.auth/
+
+__pycache__/

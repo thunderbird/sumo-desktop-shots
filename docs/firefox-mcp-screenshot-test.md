@@ -55,7 +55,7 @@ before it outlines the next setting.
 
 ## Comparison with tb_shot.py
 
-`tools/checklist/tb_shot.py` uses Marionette directly with the same environment variable. It
+`tb_shot.py` uses Marionette directly with the same environment variable. It
 reaches chrome windows, separate prompt windows and file dialogs, and it has no dependencies.
 For Firefox Settings panes and their in-page subdialogs, firefox-mcp is enough. It is useful
 for exploring a pane by hand from Claude Code, because `take_snapshot` lists every control

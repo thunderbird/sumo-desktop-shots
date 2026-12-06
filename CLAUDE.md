@@ -1,0 +1,19 @@
+# CLAUDE.md
+
+Screenshots of Thunderbird desktop settings for SUMO articles, in SUMO's style: square
+`#f71701` outline, at most 620 px each way, scale 1. Split from thunderbird/sumo-linter, which
+keeps the linter, the web app and the string tools. `README.md` lists the files.
+
+- Python is run with `uv run`. Both scripts are stdlib only, one file each (`walk.py` runs
+  `tb_shot.py` as a child process, so `walk.py` stays one file).
+- MPL-2.0 header on every new source file.
+- Never commit `.auth/` (OAuth tokens) or `screenshots/`. A test checks both are gitignored.
+- Never type Roland's credentials. `tb_shot.py login` opens the profile for him to sign in.
+- File dialogs (`--file-dialogs`) refuse in an admin user or one with iCloud Drive. Run them in
+  a separate empty standard user.
+- Traps measured in sumo-linter #39, #40, #55, #56: `offline.startup_state` 1 means "ask";
+  `gotoPref` shows a pane asynchronously; with a prompt window open every Marionette command
+  in the main window fails, so switch to the new window first and click in a `setTimeout`;
+  chrome access needs `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`.
+- Tests: `uv run python test_tb_shot.py` (66) and `uv run python test_walk.py` (39). They run
+  in CI and need no Thunderbird.

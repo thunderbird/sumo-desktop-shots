@@ -9,12 +9,12 @@
 
 """Screenshots of Thunderbird settings for SUMO articles (sumo-linter #39).
 
-    uv run tools/checklist/tb_shot.py shot --app APP --text TEXT --out FILE.png
-    uv run tools/checklist/tb_shot.py session --app APP --out DIR
-    uv run tools/checklist/tb_shot.py login --app APP
-    uv run tools/checklist/tb_shot.py tour --app APP --out DIR [--file-dialogs]
-    uv run tools/checklist/tb_shot.py publish DIR/VERSION-LOCALE [--replace]
-    uv run tools/checklist/tb_shot.py wiki WIKI_CHECKOUT DIR/VERSION-LOCALE...
+    uv run tb_shot.py shot --app APP --text TEXT --out FILE.png
+    uv run tb_shot.py session --app APP --out DIR
+    uv run tb_shot.py login --app APP
+    uv run tb_shot.py tour --app APP --out DIR [--file-dialogs]
+    uv run tb_shot.py publish DIR/VERSION-LOCALE [--replace]
+    uv run tb_shot.py wiki WIKI_CHECKOUT DIR/VERSION-LOCALE...
 
 APP is a Thunderbird application: `/Applications/…/Thunderbird.app` on macOS,
 or the `thunderbird` program elsewhere. The script starts a second copy of it
@@ -130,7 +130,7 @@ DUMMY_EMAIL = "dummy@example.invalid"
 TOUR_WINDOW = (1000, 720)
 RELEASE_REPO = "thunderbird/sumo-linter"
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = os.path.dirname(os.path.abspath(__file__))
 # The signed-in profile for --account real (#40). /.auth/ is gitignored.
 ACCOUNT_PROFILE = os.path.join(REPO, ".auth", "thunderbird-profile")
 # Not copied: a copy must not look locked, and caches are rebuilt.
@@ -1243,7 +1243,7 @@ def tour_folder(out, version, locale):
 def index_md(version, locale, steps):
     """index.md of a tour folder: one line per step and item, in the locale's words."""
     lines = [f"# Thunderbird {version}, {locale}: Settings and Account Settings", "",
-             "Made by `tools/checklist/tb_shot.py tour` (sumo-linter #55, #56). Each step has the pane",
+             "Made by `tb_shot.py tour` (sumo-linter #55, #56). Each step has the pane",
              "as it first shows and, if there is a next step, the same pane with the next item",
              "to click outlined. A step with a letter is an item whose label ends with an ellipsis:",
              "first the pane with the item outlined, then what the click opens.", "",
@@ -1402,7 +1402,7 @@ def zip_tour(folder, dest_dir):
 
 def release_notes(version):
     return (f"Screenshots of every Settings category and Account Settings page in Thunderbird {version}, "
-            "one zip per locale, made by `tools/checklist/tb_shot.py tour` (#55). Each zip has an "
+            "one zip per locale, made by `tb_shot.py tour` (#55). Each zip has an "
             "index.md that lists the steps.\n")
 
 
@@ -1500,7 +1500,7 @@ def wiki_page(indexes):
     lines = [
         f"# Settings and Account Settings: Thunderbird {' and '.join(ix['version'] for ix in indexes)}", "",
         "Screenshots of every Settings category and Account Settings page, made by",
-        f"`tools/checklist/tb_shot.py tour` ({issue(55)}, {issue(56)}) and put here by `tb_shot.py wiki` "
+        f"`tb_shot.py tour` ({issue(55)}, {issue(56)}) and put here by `tb_shot.py wiki` "
         f"({issue(58)}).",
         f"The zips are in the releases {releases}.", "",
         "Each row is one step of the tour. A step has the pane as it first shows and the",
