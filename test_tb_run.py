@@ -347,6 +347,15 @@ class KeyTests(unittest.TestCase):
         pane = {"x": 285, "y": 80, "width": 995, "height": 700}
         self.assertEqual(tb_run.crop_pane_top(pane, (1280, 800)), {"x": 285, "y": 80, "width": 620, "height": 620})
 
+    def test_a_shortcut_that_moves_around_is_not_cropped_to_the_field(self):
+        # Ctrl+1 shows the mail tab. The picture must show the tab bar, not the old field (#12).
+        for spec in ("Ctrl+1", "Cmd+2", "Ctrl+Shift+K", "Alt+Left", "Ctrl+F"):
+            self.assertTrue(tb_run.moves_around(spec), spec)
+
+    def test_editing_shortcuts_and_bare_keys_follow_the_field(self):
+        for spec in ("Cmd+A", "Cmd+C", "Ctrl+V", "Ctrl+Z", "Enter", "Escape", "F5"):
+            self.assertFalse(tb_run.moves_around(spec), spec)
+
     def test_a_crop_stays_inside_the_window(self):
         box = {"x": 1200, "y": 700, "width": 60, "height": 30}
         crop = tb_run.crop_around(box, (1280, 800))

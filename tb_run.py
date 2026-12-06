@@ -589,6 +589,17 @@ def crop_around(box, window, limit=tb_shot.MAX_PX, pane=None):
             "width": width, "height": height}
 
 
+# Shortcuts that act on the field that has the focus. Other shortcuts, such as Ctrl+1,
+# move to another tab or window.
+EDITING_KEYS = ("A", "C", "V", "X", "Y", "Z")
+
+
+def moves_around(spec):
+    """True for a shortcut that changes what the window shows, not a field (#12)."""
+    name, modifiers, _ = parse_key(spec)
+    return bool(modifiers) and name.split("+")[-1].upper() not in EDITING_KEYS
+
+
 def crop_pane_top(pane, window, limit=tb_shot.MAX_PX):
     """The top left of a pane, for the picture after a step that removed its element."""
     return crop_around({"x": max(pane["x"], 0), "y": max(pane["y"], 0), "width": 1, "height": 1},
@@ -639,7 +650,8 @@ class Runner:
         elif kind == "type":
             box = self.locate(args[1], "field")
         elif kind == "press":
-            box = m.js(FOCUS_JS)
+            # A shortcut that moves to another tab shows the top left of the window.
+            box = None if moves_around(args[0]) else m.js(FOCUS_JS)
         elif kind == "choose":
             self.locate(args[0], "menuitem", menu=args[1])
             box = None  # a menu item is not shown in the window
