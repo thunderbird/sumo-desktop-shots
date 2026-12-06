@@ -409,7 +409,7 @@ class Publish(unittest.TestCase):
         create = self.calls[1]
         self.assertEqual(create[:4], ["gh", "release", "create", "screenshots-160.0"])
         self.assertTrue(create[4].endswith("160.0-en-US.zip"))
-        self.assertIn("thunderbird/sumo-linter", create)
+        self.assertIn("thunderbird/sumo-desktop-shots", create)
         self.assertIn("160.0-en-US/index.md", self.zipped)
         self.assertIn("160.0-en-US/05-account-smtp.png", self.zipped)
         self.assertEqual(len(self.zipped), 9 + 2)

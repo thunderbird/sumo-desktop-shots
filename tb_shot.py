@@ -128,7 +128,7 @@ DUMMY_EMAIL = "dummy@example.invalid"
 # The window size of a tour (#55), in CSS pixels. The tab's content is then
 # about 955 by 580, which scales to 620 by 376.
 TOUR_WINDOW = (1000, 720)
-RELEASE_REPO = "thunderbird/sumo-linter"
+RELEASE_REPO = "thunderbird/sumo-desktop-shots"
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 # The signed-in profile for --account real (#40). /.auth/ is gitignored.
@@ -1492,7 +1492,9 @@ def wiki_page(indexes):
         return "Settings" if s["kind"] == "settings" else "Account Settings"
 
     def issue(n):  # a wiki page does not link #N by itself
-        return f"[#{n}](https://github.com/{RELEASE_REPO}/issues/{n})"
+        # n is the number the issue had in sumo-linter; it was transferred here (#3 to #7)
+        here = {55: 3, 56: 4, 57: 5, 58: 6, 59: 7}[n]
+        return f"[#{here}](https://github.com/{RELEASE_REPO}/issues/{here})"
 
     columns = [f"Thunderbird {ix['version']} ({ix['locale']})" for ix in indexes]
     releases = ", ".join(f"[{release_tag(ix['version'])}](https://github.com/{RELEASE_REPO}/releases/tag/"
