@@ -84,6 +84,46 @@ class ParseTests(unittest.TestCase):
                 with self.assertRaisesRegex(tb_run.FeatureError, message):
                     tb_run.parse_feature(text, "x.feature")
 
+    def test_sumo_markup_means_the_same_as_quotes(self):
+        # A writer uses what the article uses (#8).
+        step = lambda text: tb_run.parse_step(text, "x")
+        self.assertEqual(step("I click {button Save}"), ("click", ("Save",)))
+        self.assertEqual(step("I click {menu Settings}"), ("click", ("Settings",)))
+        self.assertEqual(step("I type \"Jane\" into {pref First name}"), ("type", ("Jane", "First name")))
+        self.assertEqual(step("I press {key Ctrl+2}"), ("press", ("Ctrl+2",)))
+        self.assertEqual(step("I choose {menu Settings} from the {menu Tools} menu"), ("choose", ("Settings", "Tools")))
+
+    def test_a_shortcut_can_be_written_as_one_key_each(self):
+        step = lambda text: tb_run.parse_step(text, "x")
+        self.assertEqual(step("I press {key Ctrl}+{key 2}"), ("press", ("Ctrl+2",)))
+        self.assertEqual(step("I press {key Cmd}+{key Shift}+{key K}"), ("press", ("Cmd+Shift+K",)))
+
+    def test_the_menu_button_is_the_app_menu(self):
+        self.assertEqual(tb_run.parse_step("I click {menu ☰}", "x"), ("click", ("App Menu",)))
+        self.assertEqual(tb_run.parse_step('I click "☰"', "x"), ("click", ("App Menu",)))
+        # Typed text and keys are not labels, so they stay as they are.
+        self.assertEqual(tb_run.parse_step('I type "☰" into "Nickname"', "x"), ("type", ("☰", "Nickname")))
+
+    def test_markup_inside_quotes_is_text(self):
+        self.assertEqual(tb_run.parse_step('I type "{button X}" into "Nickname"', "x"), ("type", ("{button X}", "Nickname")))
+
+    def test_markup_with_a_quote_in_it(self):
+        self.assertEqual(tb_run.parse_step('I click {button Say "hi"}', "x"), ("click", ('Say "hi"',)))
+
+    def test_markup_mistakes(self):
+        for text, message in (("I click {button }", "an empty value"),
+                              ("I click {note Save}", "no step like that"),
+                              ("I press {key Ctrl+Hello}", "Hello")):
+            with self.subTest(text):
+                with self.assertRaisesRegex(tb_run.FeatureError, message):
+                    tb_run.parse_step(text, "x")
+
+    def test_a_file_can_use_markup(self):
+        feature = tb_run.parse_feature(GOOD.replace('I click "New Contact"', "I click {button New Contact}")
+                                       .replace('I press "Enter"', "I press {key Ctrl}+{key 2}"))
+        steps = feature.scenarios[0].steps
+        self.assertEqual((steps[2].args, steps[4].args), (("New Contact",), ("Ctrl+2",)))
+
     def test_the_line_number_is_right(self):
         with self.assertRaisesRegex(tb_run.FeatureError, r"x\.feature:6: "):
             tb_run.parse_feature(GOOD.replace('I click "New Contact"', "I tap"), "x.feature")

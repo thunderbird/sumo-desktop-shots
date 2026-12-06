@@ -39,6 +39,18 @@ A file uses a small part of Gherkin:
 
 A line that starts with # is a comment. Quote a value with double quotes. Inside
 quotes, write \\" for a quote and \\\\ for a backslash.
+
+A value can also use the markup of SUMO articles instead of quotes. These steps mean
+the same as the ones above:
+
+        When I click {button Address Book}
+        And I type "Jane" into {pref First name}
+        And I press {key Ctrl+2}
+        And I choose {menu Settings} from the {menu Tools} menu
+        And I click {menu ☰}
+
+{key Ctrl}+{key 2} is the same as {key Ctrl+2}. The menu button ☰ is the "App Menu"
+button. Markup inside quotes is text, not markup.
 """
 
 import json
@@ -75,6 +87,7 @@ VERB_HELP = [
     'I type "TEXT" into "FIELD"',
     'I press "KEY" (a key, or a shortcut such as Ctrl+2)',
     'I choose "ITEM" from the "MENU" menu',
+    "or a value as SUMO markup: {button X}, {menu X}, {pref X}, {key Ctrl+2}",
 ]
 
 
@@ -138,11 +151,39 @@ def key_actions(spec):
              "actions": down + [{"type": "keyDown", "value": code}, {"type": "keyUp", "value": code}] + up}]
 
 
+# SUMO markup in a step (#8). A writer can use what the article uses: {button Save},
+# {menu Settings}, {pref First name}, {key Ctrl+2}. It means the same as the quoted text.
+# The menu button is written {menu ☰} (U+2630). Thunderbird calls that button "App Menu".
+# One pass, left to right. A quoted string is kept as it is. A chain of keys such as
+# {key Ctrl}+{key 2} is one shortcut. A quote inside {button ...} is part of the label.
+MARKUP = re.compile(r'("(?:[^"\\]|\\.)*")|(\{key [^{}]*\}(?:\+\{key [^{}]*\})*)|\{(?:button|menu|pref) ([^{}]*)\}')
+MARKUP_LABELS = {"☰": "App Menu"}
+
+
+def quote_value(text):
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def markup_to_quotes(text):
+    """The step with SUMO markup written as quoted text. Quoted text stays as it is.
+    {key Ctrl}+{key 2} is the shortcut {key Ctrl+2}."""
+    def replace(m):
+        if m.group(1):
+            return m.group(1)
+        if m.group(2):
+            return quote_value("+".join(k.strip() for k in re.findall(r"\{key ([^{}]*)\}", m.group(2))))
+        return quote_value(m.group(3).strip())
+    return MARKUP.sub(replace, text)
+
+
 def parse_step(text, where):
+    text = markup_to_quotes(text)
     for kind, pattern in VERBS:
         m = pattern.match(text)
         if m:
             args = tuple(unquote(g) for g in m.groups() if g is not None)
+            if kind in ("click", "choose"):
+                args = tuple(MARKUP_LABELS.get(a, a) for a in args)
             if not all(args):
                 raise FeatureError(f"{where}: an empty value in: {text}")
             if kind == "press":
