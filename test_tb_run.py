@@ -526,6 +526,8 @@ class FakeMarionette:
         self.popup, self.snapshots = popup, 0
 
     def js(self, script, *args):
+        if "innerWidth" in script:
+            return [1280, 800]  # the size of the window
         return self.popup
 
     def js_async(self, script, *args):
@@ -715,7 +717,7 @@ class PopupShotTests(unittest.TestCase):
 
     def test_with_a_popup_the_screen_is_photographed_with_the_frame_in_place(self):
         calls = []
-        self.with_screen_shot(lambda path, rect, scale, outline, color, line: calls.append((rect, scale, outline, color, line)) or (620, 620))
+        self.with_screen_shot(lambda path, rect, scale, outline, color, line, corners=(): calls.append((rect, scale, outline, color, line)) or (620, 620))
         runner, marionette, d, _ = self.runner(self.POPUP)
         runner.shot(os.path.join(d, "a.png"), self.CROP, self.BOX)
         self.assertEqual(marionette.snapshots, 0)
@@ -728,15 +730,23 @@ class PopupShotTests(unittest.TestCase):
         self.assertEqual(outline, {"x": 292, "y": 92, "width": 216, "height": 56})
         self.assertEqual((color, line), (tb_run.tb_shot.OUTLINE_COLOR, tb_run.tb_shot.OUTLINE_PX))
 
+    def test_the_corners_that_the_crop_touches_are_squared(self):
+        calls = []
+        self.with_screen_shot(lambda path, rect, scale, outline, color, line, corners=(): calls.append(list(corners)) or (620, 620))
+        runner, _, d, _ = self.runner(self.POPUP)
+        runner.shot(os.path.join(d, "a.png"), dict(self.CROP, x=660), self.BOX)  # top right of a 1280 x 800 window
+        runner.shot(os.path.join(d, "b.png"), self.CROP, self.BOX)  # touches only the top edge
+        self.assertEqual(calls, [["tr"], []])
+
     def test_a_shot_with_no_element_has_no_frame(self):
         calls = []
-        self.with_screen_shot(lambda path, rect, scale, outline, color, line: calls.append(outline) or (620, 620))
+        self.with_screen_shot(lambda path, rect, scale, outline, color, line, corners=(): calls.append(outline) or (620, 620))
         runner, _, d, _ = self.runner(self.POPUP)
         runner.shot(os.path.join(d, "a.png"), self.CROP, None)
         self.assertEqual(calls, [None])
 
     def test_where_no_capture_works_the_picture_is_listed_for_a_hand_made_one(self):
-        def refuse(*args):
+        def refuse(*args, **kwargs):
             raise RuntimeError("a screen capture is built only for macOS so far (#13, #14)")
         self.with_screen_shot(refuse)
         runner, marionette, d, said = self.runner(self.POPUP)
@@ -750,7 +760,7 @@ class PopupShotTests(unittest.TestCase):
     def test_if_thunderbird_is_not_in_front_no_capture_is_taken(self):
         import tb_screen
         taken = []
-        self.with_screen_shot(lambda *args: taken.append(args))
+        self.with_screen_shot(lambda *args, **kwargs: taken.append(args))
         runner, marionette, d, said = self.runner(self.POPUP)
 
         def cannot(pid):

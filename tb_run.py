@@ -893,7 +893,8 @@ class Runner:
             tb_screen.require_capture()
             tb_screen.check_front(self.tb.proc.pid)
             return tb_screen.screen_shot(path, rect, popup.get("scale") or 1, outline,
-                                         tb_shot.OUTLINE_COLOR, tb_shot.OUTLINE_PX)
+                                         tb_shot.OUTLINE_COLOR, tb_shot.OUTLINE_PX,
+                                         corners=tb_screen.corners_touching(crop, self.window_size()))
         except (RuntimeError, ValueError) as e:
             self.say(f"  note: a popup menu is open, and {e}")
             self.say(f"  note: {os.path.relpath(path, self.out)} does not show the menu: make this screenshot by hand")

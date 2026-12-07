@@ -99,6 +99,90 @@ class OutlineTests(unittest.TestCase):
         self.assertEqual(s.hex_color("#f71701"), (247, 23, 1))
 
 
+class CornerTests(unittest.TestCase):
+    """The rounded corner of a window shows the desktop behind it. It is painted over."""
+
+    WHITE, DARK = (255, 255, 255), (11, 36, 47)
+
+    def picture(self, size=60, radius=14):
+        """A white window whose top right corner is rounded: outside the arc is dark, as in a capture."""
+        import math
+        rows = [bytearray(self.WHITE * size) for _ in range(size)]
+        for y in range(radius):
+            cut = math.ceil(radius - math.sqrt(radius ** 2 - (radius - y - 0.5) ** 2))
+            for x in range(size - cut, size):
+                rows[y][x * 3:x * 3 + 3] = bytes(self.DARK)
+        return rows
+
+    def pixel(self, rows, x, y):
+        return tuple(rows[y][x * 3:x * 3 + 3])
+
+    def test_the_corner_is_dark_before_and_white_after(self):
+        rows = self.picture()
+        self.assertEqual(self.pixel(rows, 59, 0), self.DARK)
+        s.square_corners(rows, 3, ["tr"])
+        for y in range(14):
+            for x in range(40, 60):
+                self.assertEqual(self.pixel(rows, x, y), self.WHITE, (x, y))
+
+    def test_the_rest_of_the_picture_is_not_changed(self):
+        rows, before = self.picture(), self.picture()
+        s.square_corners(rows, 3, ["tr"])
+        for y in range(60):
+            for x in range(60):
+                if x < 40 or y >= s.EDGE_ROWS:
+                    self.assertEqual(self.pixel(rows, x, y), self.pixel(before, x, y))
+
+    def test_the_soft_edge_line_below_the_arc_is_painted_over_too(self):
+        # Measured on macOS 26: in rows 14 to 23 the last pixel column still has a green tint.
+        rows = self.picture()
+        for y in range(14, 24):
+            rows[y][59 * 3:59 * 3 + 3] = bytes((112, 145, 134))
+        s.square_corners(rows, 3, ["tr"])
+        for y in range(24):
+            self.assertEqual(self.pixel(rows, 59, y), self.WHITE, y)
+
+    def test_all_four_corners_work_and_a_corner_that_is_not_asked_for_stays(self):
+        rows = self.picture()
+        s.square_corners(rows, 3, ["tl", "bl", "br"])
+        self.assertEqual(self.pixel(rows, 59, 0), self.DARK)  # the top right was not asked for
+        rows = [bytearray(self.WHITE * 60) for _ in range(60)]
+        for corner in ("tl", "tr", "bl", "br"):
+            s.square_corners(rows, 3, [corner])
+        self.assertTrue(all(self.pixel(rows, x, y) == self.WHITE for x in (0, 59) for y in (0, 59)))
+
+    def test_an_rgba_picture_and_a_tiny_picture_work(self):
+        rows = [bytearray((255, 255, 255, 255) * 5) for _ in range(5)]
+        s.square_corners(rows, 4, ["tl", "tr", "bl", "br"])
+        self.assertEqual(tuple(rows[0][:4]), (255, 255, 255, 255))
+
+    def test_the_corners_that_a_crop_touches(self):
+        window = (1280, 800)
+        crop = lambda x, y: {"x": x, "y": y, "width": 620, "height": 620}
+        self.assertEqual(s.corners_touching(crop(660, 0), window), ["tr"])
+        self.assertEqual(s.corners_touching(crop(0, 0), window), ["tl"])
+        self.assertEqual(s.corners_touching(crop(660, 180), window), ["br"])
+        self.assertEqual(s.corners_touching(crop(0, 180), window), ["bl"])
+        self.assertEqual(s.corners_touching(crop(300, 100), window), [])
+        self.assertEqual(s.corners_touching({"x": 0, "y": 0, "width": 800, "height": 600}, (800, 600)),
+                         ["tl", "tr", "bl", "br"])
+
+    def test_a_saved_screen_shot_has_square_corners(self):
+        import base64
+        rows = self.picture()
+        png = s.write_png(60, 60, 3, rows)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(lambda: shutil.rmtree(folder))
+        path = os.path.join(folder, "x.png")
+        fake = lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")
+        original = s.capture_macos
+        s.capture_macos = lambda rect, scale, run: png
+        self.addCleanup(lambda: setattr(s, "capture_macos", original))
+        s.screen_shot(path, (0, 0, 60, 60), 1, None, "#f71701", 6, platform="darwin", run=fake, corners=["tr"])
+        _, _, _, saved = s.read_png(open(path, "rb").read())
+        self.assertEqual(tuple(saved[0][59 * 3:59 * 3 + 3]), self.WHITE)
+
+
 class FrontTests(unittest.TestCase):
     def fake_run(self, front_asn, osascript_code=0):
         calls = []

@@ -14,6 +14,7 @@ The module is standard library only. It reads and writes the PNG files itself.
 """
 
 import os
+import math
 import re
 import struct
 import subprocess
@@ -157,6 +158,45 @@ def draw_outline(rows, channels, outline, color, line):
             row[x * channels:(x + 1) * channels] = pixel
 
 
+CORNER_RADIUS = 14  # pixels: a little more than the rounded corner of a macOS window
+CORNER_MARGIN = 3   # pixels inside the corner, where the color is taken from
+EDGE_ROWS = 28      # below the arc, the window's soft edge line goes on in the last pixels of the side
+EDGE_PIXELS = 2
+
+
+def corners_touching(crop, window):
+    """The corners of the window that a crop touches: a list of "tl", "tr", "bl", "br".
+    crop is {"x", "y", "width", "height"}, window is (width, height), both in pixels."""
+    left, top = crop["x"] <= 0, crop["y"] <= 0
+    right, bottom = crop["x"] + crop["width"] >= window[0], crop["y"] + crop["height"] >= window[1]
+    return [name for name, on in (("tl", top and left), ("tr", top and right),
+                                  ("bl", bottom and left), ("br", bottom and right)) if on]
+
+
+def square_corners(rows, channels, corners, radius=CORNER_RADIUS, margin=CORNER_MARGIN):
+    """Paint over the rounded corners of the window in a screen capture, in place. What
+    shows through a rounded corner is the desktop or another program, not Thunderbird.
+    In each row of a corner, the pixels outside the arc get the color of the pixel just
+    inside it, so that the corner looks square. `corners` is from corners_touching."""
+    height, width = len(rows), len(rows[0]) // channels
+    for corner in corners:
+        top, left = corner[0] == "t", corner[1] == "l"
+        for step in range(min(EDGE_ROWS, height)):
+            y = step if top else height - 1 - step
+            if step < radius:
+                # How far the arc cuts into this row from the side, in pixels.
+                cut = math.ceil(radius - math.sqrt(max(radius ** 2 - (radius - step - 0.5) ** 2, 0)))
+                span = min(cut + margin, width - 1)
+            else:
+                span = min(EDGE_PIXELS, width - 1)
+            sample_y = min(max(step, margin), height - 1) if top else max(min(height - 1 - step, height - 1 - margin), 0)
+            x_inside = span if left else width - 1 - span
+            pixel = rows[sample_y][x_inside * channels:(x_inside + 1) * channels]
+            xs = range(0, span) if left else range(width - span, width)
+            for x in xs:
+                rows[y][x * channels:(x + 1) * channels] = pixel
+
+
 def capture_macos(rect, scale=1, run=subprocess.run):
     """The PNG bytes of a part of the screen, at scale 1. `rect` is (x, y, width,
     height) in screen points. On a Retina screen the capture has `scale` pixels for
@@ -185,11 +225,14 @@ def capture_macos(rect, scale=1, run=subprocess.run):
         os.rmdir(folder)
 
 
-def screen_shot(path, rect, scale, outline, color, line, platform=None, run=subprocess.run):
+def screen_shot(path, rect, scale, outline, color, line, platform=None, run=subprocess.run, corners=()):
     """Save a screen capture of `rect` (screen points) to `path`, with a frame drawn on
-    `outline` (pixels of the picture) if there is one. Returns (width, height)."""
+    `outline` (pixels of the picture) if there is one. `corners` are the window corners that
+    the picture touches: they are squared (see square_corners). Returns (width, height)."""
     require_capture(platform)
     width, height, channels, rows = read_png(capture_macos(rect, scale, run))
+    if corners:
+        square_corners(rows, channels, corners)
     if outline:
         draw_outline(rows, channels, outline, hex_color(color), line)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
