@@ -1,0 +1,28 @@
+{
+  "manifest_version": 2,
+  "name": "Upload to SUMO (experimental)",
+  "version": "0.1.0",
+  "description": "Uploads the picture on the clipboard to the SUMO image gallery, signed in as you. Experimental.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "sumo-gallery-upload@sumo-desktop-shots.invalid",
+      "strict_min_version": "115.0"
+    }
+  },
+  "permissions": [
+    "clipboardRead",
+    "clipboardWrite",
+    "contextMenus",
+    "storage",
+    "webRequest",
+    "webRequestBlocking",
+    "https://support.mozilla.org/*",
+    "https://support.allizom.org/*"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "browser_action": {
+    "default_title": "Upload clipboard image to SUMO"
+  }
+}

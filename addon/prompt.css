@@ -1,0 +1,15 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+body { font: 15px system-ui, sans-serif; margin: 16px; color: #15141a; }
+h1 { font-size: 18px; margin: 0 0 12px; }
+#preview { max-width: 100%; max-height: 240px; border: 1px solid #ccc; display: block; margin-bottom: 8px; }
+label { display: block; margin: 10px 0 4px; font-weight: 600; }
+label.check { font-weight: normal; }
+input[type=text], textarea, select { width: 100%; box-sizing: border-box; font: inherit; padding: 6px; }
+.buttons { margin-top: 14px; display: flex; gap: 8px; }
+button { font: inherit; padding: 6px 14px; }
+#status { min-height: 1.4em; margin-top: 12px; }
+#status.error { color: #b00020; font-weight: 600; }
+#result code { user-select: all; font-size: 15px; }

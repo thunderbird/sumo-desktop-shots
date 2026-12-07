@@ -1,0 +1,22 @@
+{
+  "_note": "Read by test_sumo_gallery.py and addon/test/sumo.test.js. When one program differs from a case, its test fails. Keep sumo_gallery.py and addon/sumo.js in step (docs/sumo-gallery-upload.md).",
+  "sites": {
+    "production": "https://support.mozilla.org",
+    "staging": "https://support.allizom.org"
+  },
+  "gallery_url": [
+    {"site": "production", "locale": "en-US", "url": "https://support.mozilla.org/en-US/gallery/images"},
+    {"site": "staging", "locale": "de", "url": "https://support.allizom.org/de/gallery/images"}
+  ],
+  "markup": [
+    {"title": "tb161-folder-pane", "markup": "[[Image:tb161-folder-pane]]"},
+    {"title": "Folder Modes Switcher", "markup": "[[Image:Folder Modes Switcher]]"}
+  ],
+  "text": [
+    {"title": "tb-161", "description": "Text", "error": null},
+    {"title": "abcd", "description": "Text", "error": "The title must have at least 5 characters."},
+    {"title_repeat": {"char": "a", "count": 255}, "description": "Text", "error": null},
+    {"title_repeat": {"char": "a", "count": 256}, "description": "Text", "error": "The title must have at most 255 characters."},
+    {"title": "tb-161", "description": "   ", "error": "The description must not be empty."}
+  ]
+}

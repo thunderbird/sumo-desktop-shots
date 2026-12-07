@@ -7,6 +7,7 @@ the Upload dialog."""
 
 import http.server
 import io
+import json
 import os
 import sys
 import tempfile
@@ -202,6 +203,46 @@ class Upload(unittest.TestCase):
         self.assertIn("no Upload link", str(e.exception))
 
 
+def titles(case):
+    r = case.get("title_repeat")
+    return r["char"] * r["count"] if r else case["title"]
+
+
+class SharedCases(unittest.TestCase):
+    """The cases in shared/sumo-gallery-cases.json. addon/test/sumo.test.js reads the same file,
+    so the script and the add-on agree."""
+
+    @classmethod
+    def setUpClass(cls):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "shared", "sumo-gallery-cases.json")
+        with open(path, encoding="utf-8") as f:
+            cls.cases = json.load(f)
+
+    def test_the_sites_are_the_same(self):
+        self.assertEqual(g.SITE, self.cases["sites"]["production"])
+        self.assertEqual(g.STAGE_SITE, self.cases["sites"]["staging"])
+
+    def test_the_gallery_addresses_are_the_same(self):
+        for c in self.cases["gallery_url"]:
+            self.assertEqual(g.gallery_url(c["locale"], self.cases["sites"][c["site"]]), c["url"])
+
+    def test_the_markup_is_the_same(self):
+        for c in self.cases["markup"]:
+            self.assertEqual(g.markup(c["title"]), c["markup"])
+
+    def test_the_text_checks_are_the_same(self):
+        for c in self.cases["text"]:
+            self.assertEqual(g.check_text(titles(c), c["description"]), c["error"])
+
+    def test_main_stops_on_bad_text_before_it_starts_firefox(self):
+        err = io.StringIO()
+        with redirect_stderr(err), unittest.mock.patch.object(g, "browser") as browser:
+            code = g.main(["upload", "--title", "abc", "--description", "d", "--image", __file__])
+        self.assertEqual(code, 1)
+        self.assertIn("at least 5 characters", err.getvalue())
+        browser.assert_not_called()
+
+
 class Markup(unittest.TestCase):
     def test_the_markup_names_the_image_by_its_title(self):
         self.assertEqual(g.markup("tb-161"), "[[Image:tb-161]]")
@@ -241,7 +282,7 @@ class Main(unittest.TestCase):
     def test_main_reports_a_failure_and_returns_1(self):
         err = io.StringIO()
         with redirect_stderr(err):
-            code = g.main(["upload", "--title", "t", "--description", "d"])
+            code = g.main(["upload", "--title", "tb-161", "--description", "d"])
         self.assertEqual(code, 1)
         self.assertIn("--image or --clipboard", err.getvalue())
 

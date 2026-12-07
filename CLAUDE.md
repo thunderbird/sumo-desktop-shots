@@ -14,6 +14,11 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
   answers a plain script with a JavaScript Client Challenge page. This is a stopgap. When the SUMO
   team gives us an API key or another way past the challenge, replace Marionette with plain HTTP
   requests (the first version did this and is in git history, commit 648a364).
+- `addon/` (experimental Firefox add-on, #17) and `sumo_gallery.py` do the same job. Keep them in
+  step, in the same commit: `docs/sumo-gallery-upload.md` lists what they share, and
+  `shared/sumo-gallery-cases.json` holds test cases that both test suites read. Firefox blocks
+  add-ons from support.mozilla.org, so the add-on works on staging only until a person changes
+  `extensions.webextensions.restrictedDomains` in their own Firefox. Never change that setting for them.
 - File dialogs (`--file-dialogs`) refuse in an admin user or one with iCloud Drive. Run them in
   a separate empty standard user.
 - Traps measured in sumo-linter #39, #40, #55, #56:
@@ -34,4 +39,5 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
   - `uv run python test_md_to_feature.py` (23)
   - `uv run python test_tb_screen.py` (25)
   - `uv run python test_kb_post.py` (20)
-  - `uv run python test_sumo_gallery.py` (23)
+  - `uv run python test_sumo_gallery.py` (28)
+  - `node --test addon/test/*.test.js` (11, the Firefox add-on, #17)

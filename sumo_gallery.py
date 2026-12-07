@@ -9,6 +9,8 @@
 
 """Upload one image to the SUMO image gallery, signed in as you.
 
+The Firefox add-on in addon/ does the same job. Keep the two in step: docs/sumo-gallery-upload.md.
+
     uv run sumo_gallery.py login [--staging] [--firefox PATH]
     uv run sumo_gallery.py upload --title TITLE --description TEXT
                           (--image URL-OR-FILE | --clipboard)
@@ -50,6 +52,9 @@ SITE = "https://support.mozilla.org"
 STAGE_SITE = "https://support.allizom.org"
 STAGE_PROFILE = os.path.join(REPO, ".auth", "sumo-firefox-stage")
 FIREFOX = "/Applications/Firefox.app/Contents/MacOS/firefox"
+# The title limits of the form (minlength and maxlength). addon/sumo.js has the same numbers.
+TITLE_MIN = 5
+TITLE_MAX = 255
 
 
 class Fail(Exception):
@@ -219,6 +224,17 @@ def markup(title):
     return f"[[Image:{title}]]"
 
 
+def check_text(title, description):
+    """The problem with the title and the description, or None (checkText() in addon/sumo.js)."""
+    if len(title) < TITLE_MIN:
+        return f"The title must have at least {TITLE_MIN} characters."
+    if len(title) > TITLE_MAX:
+        return f"The title must have at most {TITLE_MAX} characters."
+    if not description.strip():
+        return "The description must not be empty."
+    return None
+
+
 def copy_to_clipboard(text, platform=sys.platform, run=subprocess.run):
     """Put text on the clipboard (macOS only for now). Return True if it worked."""
     if platform != "darwin":
@@ -302,6 +318,9 @@ def main(argv=None):
         if a.cmd == "login":
             login(a.firefox, site, profile)
             return 0
+        problem = check_text(a.title, a.description)
+        if problem:
+            raise Fail(problem)
         with tempfile.TemporaryDirectory() as work:
             path = picture(a.image, a.clipboard, work)
             with browser(a.firefox, a.profile or profile) as m:

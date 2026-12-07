@@ -1,0 +1,64 @@
+# SUMO gallery upload: what the script and the add-on share
+
+`sumo_gallery.py` (Firefox driven with Marionette) and `addon/` (an experimental Firefox add-on) do
+the same job. They must behave in the same way. When you change how one talks to SUMO, change the
+other in the same commit. `shared/sumo-gallery-cases.json` holds test cases that both test suites
+read, so a difference makes a test fail.
+
+## The two programs
+
+| | `sumo_gallery.py` | `addon/` |
+|---|---|---|
+| Runs in | A second Firefox that Marionette drives | The Firefox that the person uses |
+| Gets past the Client Challenge by | Being a real browser | Being a real browser |
+| Uploads by | Clicking in the Upload dialog | `fetch` to the same two addresses that the dialog uses |
+| Picture from | `--image` (URL or file), `--clipboard` (macOS) | The clipboard, read by the prompt window |
+| Text from | `--title`, `--description` | The prompt window |
+| Markup | Copied to the clipboard (macOS), `--no-clipboard` stops it | Copied to the clipboard, a checkbox stops it |
+
+## What SUMO does (measured on 2026-12-06 and 2026-12-07)
+
+1. The gallery is at `/{locale}/gallery/images`. The Upload link is `a#btn-upload`. It opens a dialog.
+   The dialog form is `#gallery-upload-image`.
+2. SUMO answers a plain script (curl, Python urllib) with a Client Challenge page that needs
+   JavaScript. A `fetch` from a real Firefox, or a Firefox that Marionette drives, gets the real page.
+3. Staging asks "Who can see this image" (`knowledge_base`: `public` or a knowledge base ID).
+   Production did not on 2026-12-06. Fill in the choice only if the form has it. The default is `public`.
+4. The file input has no box of its own. When a file is chosen, SUMO's own script posts it at once to
+   `data-post-url` (`/{locale}/gallery/image/upload_async`) with the fields `file`,
+   `csrfmiddlewaretoken` and `knowledge_base` (if the form has it). The answer is JSON:
+   `{"status": "success", "file": {...}}` or `{"status": "error", "message": ..., "errors": {...}}`.
+5. SUMO keeps an unfinished draft for each person and shows it in the dialog (the form then has the
+   class `draft`). Delete a leftover draft before a new upload: POST `csrfmiddlewaretoken` to the
+   `data-action` of `input[name=cancel]` (`/{locale}/gallery/images/cancel_draft`). In the script,
+   click the dialog's "Delete this image" button. `data-file` on the form is not a reliable sign
+   that the upload is done. The script waits for a new preview picture instead.
+6. The final step posts the form to its `action` (`/{locale}/gallery/images/upload`) with
+   `csrfmiddlewaretoken`, `knowledge_base` (if there), `locale`, `title`, `description`, `upload=Upload`.
+   On success SUMO goes to the page of the new image, `/{locale}/gallery/image/ID`.
+7. The title has 5 to 255 characters. The description must not be empty. A title is unique for each
+   locale: SUMO answers "Image with this Locale and Title already exists."
+8. SUMO accepts `.png`, `.jpg`, `.jpeg` and `.gif`, under 10485760 bytes (`data-max-image-size`).
+9. SUMO checks the `Origin` of a POST (Django CSRF). A request from an add-on page has the origin
+   `moz-extension://...` and gets HTTP 403. The add-on sets `Origin` and `Referer` to the site for
+   its own requests to SUMO (`addon/background.js`, `webRequestBlocking`).
+10. Firefox blocks add-ons from `support.mozilla.org`: it is in `extensions.webextensions.restrictedDomains`.
+    Every `fetch` from the add-on to production fails with a network error. Staging
+    (`support.allizom.org`) is not on the list. The add-on explains this in its error message. The
+    script is not affected, because it is not an add-on.
+
+## Keep in step
+
+- Same names: title, description, locale, staging, visibility choice.
+- Same steps in the same order: open the gallery, open the dialog, set the visibility choice (if
+  there), delete a leftover draft, choose the file, wait for the new picture, fill in the fields, submit.
+- Same selectors, each in one place, with a comment that names the other program.
+- Same markup, `[[Image:TITLE]]`, and same text checks (`check_text` and `checkText`).
+- Same first sentence for the same problem, for example "The SUMO session ended." The fix after it
+  differs, because the script tells you to run `login` and the add-on tells you to sign in.
+- Same limits: `TITLE_MIN` and `TITLE_MAX`.
+
+## Until the SUMO team gives us a way past the Client Challenge
+
+Both programs need a real Firefox. If the SUMO team gives us an API key or another way in, replace
+both with plain HTTP requests. The first version of `sumo_gallery.py` used `urllib` (commit `648a364`).

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Upload to SUMO</title>
+  <link rel="stylesheet" href="prompt.css">
+</head>
+<body>
+  <h1>Upload clipboard image to SUMO</h1>
+
+  <section id="picture-box">
+    <img id="preview" alt="The picture on the clipboard" hidden>
+    <p id="no-picture" hidden>
+      The clipboard has no picture. Copy a picture, then click Read the clipboard.
+      You can also press Cmd+V (Ctrl+V on Windows and Linux) in this window to paste one.
+    </p>
+    <button type="button" id="read">Read the clipboard</button>
+  </section>
+
+  <form id="form">
+    <label for="title">Title (5 to 255 characters)</label>
+    <input id="title" name="title" type="text" minlength="5" maxlength="255" required autofocus>
+
+    <label for="description">Description</label>
+    <textarea id="description" name="description" rows="4" required></textarea>
+
+    <label for="site">Site</label>
+    <select id="site" name="site">
+      <option value="production">Production (support.mozilla.org)</option>
+      <option value="staging">Staging (support.allizom.org)</option>
+    </select>
+
+    <label for="locale">Locale</label>
+    <input id="locale" name="locale" type="text" value="en-US" pattern="[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*" required>
+
+    <label class="check"><input id="copy" type="checkbox" checked> Copy the SUMO markup</label>
+
+    <div class="buttons">
+      <button type="submit" id="upload" disabled>Upload</button>
+      <button type="button" id="close">Close</button>
+    </div>
+  </form>
+
+  <p id="status" role="status"></p>
+  <p id="result" hidden>
+    <a id="result-link" target="_blank" rel="noopener"></a><br>
+    <code id="markup"></code>
+  </p>
+
+  <script src="sumo.js"></script>
+  <script src="prompt.js"></script>
+</body>
+</html>
