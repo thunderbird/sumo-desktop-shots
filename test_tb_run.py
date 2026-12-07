@@ -13,6 +13,7 @@ import sys
 import tempfile
 import types
 import unittest
+import unittest.mock
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -606,6 +607,76 @@ class FolderLookupTests(unittest.TestCase):
             runner.locate_folder("ACCOUNT 2")
         self.assertIn("no account 2", str(e.exception))
         self.assertIn("only 1", str(e.exception))
+
+
+class MenuClosedTests(unittest.TestCase):
+    """A menu that closes between two steps stops the step at once, and the scenario runs again once."""
+
+    def runner(self, menu_was_open, popup):
+        calls = []
+
+        def js(script, *args):
+            calls.append(script)
+            return popup if script == tb_run.POPUP_JS else None
+        tb = types.SimpleNamespace(m=types.SimpleNamespace(js=js))
+        runner = tb_run.Runner(tb, {}, {}, "out", say=lambda m: None)
+        runner.menu_was_open = menu_was_open
+        return runner, calls
+
+    def test_a_step_stops_at_once_if_the_menu_of_the_last_step_is_gone(self):
+        runner, calls = self.runner(True, None)
+        step = tb_run.Step(5, "click", ("View",), "I click {menu View}")
+        with self.assertRaises(tb_run.MenuClosed) as e:
+            runner.do(step, "a.png", "b.png")
+        self.assertIn("front program", str(e.exception))
+        self.assertEqual(calls, [tb_run.POPUP_JS])  # it did not search for the element for 10 seconds
+
+    def test_a_menu_that_is_still_open_is_no_problem(self):
+        runner, calls = self.runner(True, {"x": 0, "y": 0, "scale": 1})
+        step = tb_run.Step(5, "press", ("Escape",), 'I press "Escape"')
+        try:
+            runner.do(step, "a.png", "b.png")
+        except tb_run.MenuClosed:
+            self.fail("the menu was open")
+        except Exception:
+            pass  # the fake window cannot do the rest of the step
+
+    def test_no_menu_before_means_no_check(self):
+        self.assertFalse(tb_run.Runner(None, {}, {}, "out").menu_was_open)
+
+    def feature(self):
+        return tb_run.parse_feature("Feature: F\n  Scenario: S\n    Given Thunderbird is started with profile temporary\n"
+                                    "    When I click \"A\"\n    And I click \"B\"\n")
+
+    def run_with(self, outcomes):
+        tries, said = [], []
+
+        def fake(scenario, path, app, out, locale, say, labels, strings, pack, shots):
+            tries.append(list(shots))
+            outcome = outcomes[len(tries) - 1]
+            if outcome:
+                raise tb_run.MenuClosed(outcome)
+            return []
+        with unittest.mock.patch.object(tb_run, "run_scenario", fake), \
+                unittest.mock.patch.object(tb_run, "read_strings", lambda *a: {}), \
+                unittest.mock.patch.object(tb_run, "omni_of", lambda app: "omni"):
+            try:
+                count = tb_run.run_feature(self.feature(), "f.feature", "App.app", "out", say=said.append, labels={"x": 1})
+            except tb_run.MenuClosed as e:
+                count = e
+        return tries, said, count
+
+    def test_the_scenario_runs_again_once_after_a_closed_menu(self):
+        tries, said, count = self.run_with(["the menu closed", None])
+        self.assertEqual(len(tries), 2)
+        self.assertEqual(tries[0], tries[1])  # the same file names, so the pictures are replaced
+        self.assertEqual(count, 4)
+        self.assertTrue(any("again" in line for line in said))
+
+    def test_a_second_closed_menu_is_an_error(self):
+        tries, said, count = self.run_with(["closed", "closed again"])
+        self.assertEqual(len(tries), 2)
+        self.assertIsInstance(count, tb_run.MenuClosed)
 
 
 class PopupShotTests(unittest.TestCase):

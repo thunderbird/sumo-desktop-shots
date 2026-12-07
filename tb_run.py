@@ -812,12 +812,18 @@ def profile_folder(name):
     return os.path.join(tb_shot.REPO, ".auth", tb_shot.safe_name(name))
 
 
+class MenuClosed(RuntimeError):
+    """A popup menu that a step opened was closed before the next step. On macOS a change of
+    the front program closes a menu, and the run cannot stop that."""
+
+
 class Runner:
     """Does the steps of one Scenario in a running Thunderbird."""
 
     def __init__(self, tb, labels, strings, out, say=print, settle=0.8):
         self.tb, self.labels, self.strings, self.out, self.say, self.settle = tb, labels, strings, out, say, settle
         self.needs_hand = []  # pictures with a popup menu that the window snapshot cannot show
+        self.menu_was_open = False  # a popup menu was open when the last step ended
 
     def locate(self, text, role="click", menu=None):
         ids = label_ids(self.labels, text)
@@ -833,7 +839,9 @@ class Runner:
                              f"(the first on the page; others: {', '.join(found['others'])})")
                 return found
             time.sleep(0.25)
-        raise LookupError(f'"{text}" is in no string that shows in the window now (tried {len(ids)} string IDs)')
+        raise LookupError(f'"{text}" is in no string that shows in the window now (tried {len(ids)} string IDs). '
+                          "If the item is in a menu, the menu may have closed: a change of the front program "
+                          "closes a menu, so do not use the computer while a run goes")
 
     def locate_folder(self, name):
         """The row of a folder or account in the folder pane (see FOLDER_JS). `name` is
@@ -897,6 +905,9 @@ class Runner:
 
     def do(self, step, before, after):
         kind, args, m = step.kind, step.args, self.tb.m
+        if self.menu_was_open and not m.js(POPUP_JS):
+            raise MenuClosed("the menu that the last step opened has closed. A change of the front program "
+                             "(a click in another program, a notification) closes a menu")
         if kind == "click":
             box = self.locate(args[0])
         elif kind == "folder":
@@ -929,6 +940,7 @@ class Runner:
         if box and box.get("pane") and m.js(GONE_JS):
             crop = crop_pane_top(box["pane"], window)
         self.shot(after, crop, None)
+        self.menu_was_open = bool(m.js(POPUP_JS))
 
 
 def run_feature(feature, path, app, out, locale="en-US", say=print, labels=None):
@@ -941,39 +953,55 @@ def run_feature(feature, path, app, out, locale="en-US", say=print, labels=None)
         pack = language_pack(pack_version(app), locale, say=say)
         strings = read_strings(pack, locale)
     plan = shot_plan(feature, path, locale)
-    names = iter(name for name, _ in plan)
-    count = 0
-    by_hand = []
+    shots = [name for name, _ in plan]
+    used, by_hand = 0, []
     for scenario in feature.scenarios:
-        profile = profile_folder(scenario.steps[0].args[0])
         say(f"Scenario: {scenario.name}")
-        extra = {"extra_prefs": locale_prefs(locale), "extensions": {pack_id(locale) + ".xpi": pack}} if pack else {}
-        tb = tb_shot.Thunderbird(app, account_profile=profile, **extra)
-        try:
-            shown = tb.locale()
-            if shown != locale:
-                raise RuntimeError(f"Thunderbird shows {shown}, not {locale}: the language pack did not load")
-            tb.m.cmd("WebDriver:SetWindowRect", {"width": WINDOW[0], "height": WINDOW[1]})
-            if tb_screen.capture_available():
-                # Once, before any popup menu opens: a change of the front program closes one.
-                try:
-                    tb_screen.bring_to_front(tb.proc.pid)
-                except RuntimeError as e:
-                    say(f"  note: {e}. A picture of a popup menu will be left for you to make by hand.")
-            runner = Runner(tb, labels, strings, out, say)
-            for step in scenario.steps[1:]:
-                say(f" {step.text}")
-                try:
-                    runner.do(step, os.path.join(out, next(names)), os.path.join(out, next(names)))
-                except (LookupError, RuntimeError) as e:
-                    raise RuntimeError(f"{path}:{step.line}: {step.text}: {e}") from e
-                count += 2
-            by_hand += runner.needs_hand
-        finally:
-            tb.quit()
+        mine = shots[used:used + 2 * (len(scenario.steps) - 1)]
+        for attempt in (1, 2):
+            try:
+                by_hand += run_scenario(scenario, path, app, out, locale, say, labels, strings, pack, mine)
+                break
+            except MenuClosed as e:
+                if attempt == 2:
+                    raise
+                say(f"  note: {e}")
+                say("  note: starting the scenario again, once")
+        used += len(mine)
     if by_hand:
         write_needs_hand(os.path.dirname(os.path.join(out, plan[0][0])), by_hand, out, say)
-    return count
+    return used
+
+
+def run_scenario(scenario, path, app, out, locale, say, labels, strings, pack, shots):
+    """One try of a Scenario in a new Thunderbird. `shots` are the file names of its pictures.
+    Returns the pictures that need a hand-made version. Raises MenuClosed if a menu closed."""
+    profile = profile_folder(scenario.steps[0].args[0])
+    extra = {"extra_prefs": locale_prefs(locale), "extensions": {pack_id(locale) + ".xpi": pack}} if pack else {}
+    tb = tb_shot.Thunderbird(app, account_profile=profile, **extra)
+    try:
+        shown = tb.locale()
+        if shown != locale:
+            raise RuntimeError(f"Thunderbird shows {shown}, not {locale}: the language pack did not load")
+        tb.m.cmd("WebDriver:SetWindowRect", {"width": WINDOW[0], "height": WINDOW[1]})
+        if tb_screen.capture_available():
+            # Once, before any popup menu opens: a change of the front program closes one.
+            try:
+                tb_screen.bring_to_front(tb.proc.pid)
+            except RuntimeError as e:
+                say(f"  note: {e}. A picture of a popup menu will be left for you to make by hand.")
+        runner = Runner(tb, labels, strings, out, say)
+        for number, step in enumerate(scenario.steps[1:]):
+            say(f" {step.text}")
+            try:
+                runner.do(step, os.path.join(out, shots[2 * number]), os.path.join(out, shots[2 * number + 1]))
+            except MenuClosed as e:
+                raise MenuClosed(f"{path}:{step.line}: {step.text}: {e}") from e
+            except (LookupError, RuntimeError) as e:
+                raise RuntimeError(f"{path}:{step.line}: {step.text}: {e}") from e
+        return runner.needs_hand
+    finally:
+        tb.quit()
 
 
 NEEDS_HAND = "NEEDS-HAND-MADE.txt"
