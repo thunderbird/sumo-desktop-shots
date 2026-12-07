@@ -24,6 +24,11 @@ Write each item as a short sentence that uses the markup of SUMO articles:
     4. Press {key Ctrl}+{key 2}.
     5. Choose {menu Settings} from the {menu Tools} menu.
     6. Click {menu ☰}, then {menu Settings}.
+    7. Click {folder ACCOUNT}.
+
+A {folder X} is a folder or an account in the folder pane. X is the name of the row, or
+ACCOUNT for the first account, or ACCOUNT 2 for the second. (This markup is only for
+these tools. It is not in the SUMO markup guide.)
 
 An item that is not like these becomes a comment that starts with TODO, so that you
 can fix it by hand. The result is checked with `tb_run.py`'s parser before it is written.
@@ -39,7 +44,7 @@ import tb_run
 
 ITEM = re.compile(r"^\s*\d+[.)]\s+(\S.*?)\s*$")
 QUOTED = r'"(?:[^"\\]|\\.)*"'
-MARKUP = r"\{(?:button|menu|pref|key) [^{}]*\}"
+MARKUP = r"\{(?:button|menu|pref|key|folder) [^{}]*\}"
 TOKEN = rf"(?:{MARKUP}|{QUOTED})"
 KEYS = rf"(?:\{{key [^{{}}]*\}}(?:\+\{{key [^{{}}]*\}})*|{QUOTED})"
 NOUNS = r"(?:button|icon|menu|tab|link|field|option|item|checkbox|setting)"
@@ -71,7 +76,7 @@ def steps_of(text):
         return [f"I type {m.group(1)} into {m.group(2)}"]
     if m := CHOOSE.match(text):
         return [f"I choose {m.group(1)} from the {m.group(2)} menu"]
-    if CLICK.match(text):
+    if CLICK.match(text) or re.fullmatch(r"\{folder [^{}]*\}", text):
         return [f"I click {t}" for t in re.findall(TOKEN, text)]
     return []
 

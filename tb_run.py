@@ -79,6 +79,7 @@ QUOTED = r'"((?:[^"\\]|\\.)*)"'
 VERBS = [
     ("start", re.compile(rf"Thunderbird is started with profile (?:{QUOTED}|(\S+))$")),
     ("click", re.compile(rf"I click {QUOTED}$")),
+    ("folder", re.compile(rf"I click the folder {QUOTED}$")),
     ("type", re.compile(rf"I type {QUOTED} into {QUOTED}$")),
     ("press", re.compile(rf"I press {QUOTED}$")),
     ("choose", re.compile(rf'I choose {QUOTED} from the {QUOTED} menu$')),
@@ -86,6 +87,7 @@ VERBS = [
 VERB_HELP = [
     "Thunderbird is started with profile NAME",
     'I click "LABEL"',
+    'I click the folder "NAME" (a folder or account name, ACCOUNT for the first account, ACCOUNT 2 for the second)',
     'I type "TEXT" into "FIELD"',
     'I press "KEY" (a key, or a shortcut such as Ctrl+2)',
     'I choose "ITEM" from the "MENU" menu',
@@ -158,7 +160,7 @@ def key_actions(spec):
 # The menu button is written {menu ☰} (U+2630). Thunderbird labels that button "AppMenu".
 # One pass, left to right. A quoted string is kept as it is. A chain of keys such as
 # {key Ctrl}+{key 2} is one shortcut. A quote inside {button ...} is part of the label.
-MARKUP = re.compile(r'("(?:[^"\\]|\\.)*")|(\{key [^{}]*\}(?:\+\{key [^{}]*\})*)|\{(?:button|menu|pref) ([^{}]*)\}')
+MARKUP = re.compile(r'("(?:[^"\\]|\\.)*")|(\{key [^{}]*\}(?:\+\{key [^{}]*\})*)|\{(?:button|menu|pref) ([^{}]*)\}|\{folder ([^{}]*)\}')
 MARKUP_LABELS = {"☰": "AppMenu"}
 
 
@@ -168,12 +170,14 @@ def quote_value(text):
 
 def markup_to_quotes(text):
     """The step with SUMO markup written as quoted text. Quoted text stays as it is.
-    {key Ctrl}+{key 2} is the shortcut {key Ctrl+2}."""
+    {key Ctrl}+{key 2} is the shortcut {key Ctrl+2}. {folder X} is `the folder "X"`."""
     def replace(m):
         if m.group(1):
             return m.group(1)
         if m.group(2):
             return quote_value("+".join(k.strip() for k in re.findall(r"\{key ([^{}]*)\}", m.group(2))))
+        if m.group(4) is not None:
+            return "the folder " + quote_value(m.group(4).strip())
         return quote_value(m.group(3).strip())
     return MARKUP.sub(replace, text)
 
@@ -589,6 +593,52 @@ if (popup && popup.state == 'open' && typeof el.screenX == 'number') {
 return Object.assign({ x: ox + r.x, y: oy + r.y, width: r.width, height: r.height, pane: paneOf(el, ox, oy) }, note);
 """
 
+# A folder or an account in the folder pane, for `I click the folder "NAME"`. The first
+# name is the text of a row, or ACCOUNT (the first account) or ACCOUNT 2 (the second). The
+# accounts are the rows that have a server type. `rest` is the names of folders inside
+# that account, in order: "ACCOUNT 2 > Archives > 2026".
+FOLDER_JS = DOCS_JS + """
+const [name, number, rest] = arguments;
+const rows = [];
+for (const { doc, ox, oy } of documents()) {
+  const tree = doc.getElementById('folderTree');
+  if (!tree) continue;
+  // The tab panels lie on top of each other, and all have a layout. Only the current tab shows.
+  let top = null;
+  for (let f = doc.defaultView.frameElement; f; f = f.ownerDocument.defaultView.frameElement) {
+    if (!isShown(f)) top = { hidden: true };
+    else if (!top) top = { hidden: false };
+    top.frame = f;
+  }
+  const tabs = window.document.getElementById('tabmail');
+  const panel = top && top.frame.closest('tabpanels > *');
+  if ((top && top.hidden) || (panel && tabs && tabs.currentTabInfo && tabs.currentTabInfo.panel != panel)) continue;
+  for (const li of tree.querySelectorAll('li[is=folder-tree-row]')) {
+    if (!isShown(li)) continue;
+    rows.push({ li, ox, oy, text: (li.querySelector('.name') || li).textContent.trim(), key: li.getAttribute('data-server-key') });
+  }
+}
+const accounts = rows.filter((r) => r.li.hasAttribute('data-server-type'));
+if (number && !accounts.length) return null;
+if (number && !accounts[number - 1]) return { missing: accounts.length };
+let pick = number ? accounts[number - 1] : rows.find((r) => r.text == name);
+if (!pick) return null;
+const first = pick;
+for (const part of rest) {
+  pick = rows.slice(rows.indexOf(pick) + 1).find((r) => r.key == first.key && r.text == part);
+  if (!pick) return { absent: part, account: first.text };
+}
+// The row itself, not the list item, which also holds the subfolders.
+const el = pick.li.querySelector(':scope > .container') || pick.li;
+const { ox, oy } = pick;
+window.__tbRun = { el, shown: el };
+el.scrollIntoView({ block: 'nearest' });
+const r = el.getBoundingClientRect();
+const same = number ? accounts : rows.filter((r) => r.text == name);
+return { x: ox + r.x, y: oy + r.y, width: r.width, height: r.height, pane: paneOf(el, ox, oy),
+         matches: rest.length ? 1 : same.length, id: pick.text, others: same.filter((r) => r != pick).slice(0, 3).map((r) => r.text) };
+"""
+
 # Where the window is on the screen, and whether a popup menu is open. A popup is a
 # window of its own, so a snapshot of the main window does not show it (#13).
 POPUP_JS = """
@@ -772,6 +822,31 @@ class Runner:
             time.sleep(0.25)
         raise LookupError(f'"{text}" is in no string that shows in the window now (tried {len(ids)} string IDs)')
 
+    def locate_folder(self, name):
+        """The row of a folder or account in the folder pane (see FOLDER_JS). `name` is
+        "ACCOUNT", "ACCOUNT 2" or the text of a row, and may go on with "> FOLDER" names."""
+        first, *rest = [part.strip() for part in name.split(">")]
+        m = re.fullmatch(r"ACCOUNT(?:\s+(\d+))?", first)
+        number = int(m.group(1) or 1) if m else 0
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            found = self.tb.m.js(FOLDER_JS, first, number, rest)
+            if found and "x" in found:
+                if number and not rest and found["matches"] > 1 and not m.group(1):
+                    self.say(f"  note: {found['matches']} accounts in the folder pane; using {found['id']} "
+                             f"(the first; others: {', '.join(found['others'])}). Write ACCOUNT 2 for the second.")
+                elif not number and not rest and found["matches"] > 1:
+                    self.say(f"  note: {found['matches']} rows are called \"{first}\"; using the first. "
+                             f"Write ACCOUNT 2 > {first} for one in another account.")
+                return found
+            if found and "missing" in found:
+                raise LookupError(f"there is no account {number} in the folder pane (only {found['missing']})")
+            if found:
+                raise LookupError(f'no folder "{found["absent"]}" in {found["account"]}')
+            time.sleep(0.25)
+        raise LookupError(f'no folder or account "{first}" in the folder pane. Is the Mail tab the current tab? '
+                          'Start the steps with: Press {key Ctrl+1}')
+
     def shot(self, path, crop, box):
         popup = self.tb.m.js(POPUP_JS)
         frame = frame_around(box, crop) if box else None
@@ -810,6 +885,8 @@ class Runner:
         kind, args, m = step.kind, step.args, self.tb.m
         if kind == "click":
             box = self.locate(args[0])
+        elif kind == "folder":
+            box = self.locate_folder(args[0])
         elif kind == "type":
             box = self.locate(args[1], "field")
         elif kind == "press":
@@ -824,7 +901,7 @@ class Runner:
         window = self.window_size()
         crop = crop_around(box, window, pane=box and box.get("pane"))
         self.shot(before, crop, box)
-        if kind == "click":
+        if kind in ("click", "folder"):
             m.js(CLICK_EL_JS)
         elif kind == "type":
             m.js(TYPE_JS, args[0])

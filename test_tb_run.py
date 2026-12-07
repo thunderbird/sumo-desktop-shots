@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import tempfile
+import types
 import unittest
 import zipfile
 
@@ -104,6 +105,15 @@ class ParseTests(unittest.TestCase):
         # Typed text and keys are not labels, so they stay as they are.
         self.assertEqual(tb_run.parse_step('I type "☰" into "Nickname"', "x"), ("type", ("☰", "Nickname")))
 
+    def test_a_folder_step(self):
+        # {folder X} is a folder or an account in the folder pane, not a label (#12).
+        want = ("folder", ("ACCOUNT",))
+        self.assertEqual(tb_run.parse_step("I click {folder ACCOUNT}", "x"), want)
+        self.assertEqual(tb_run.parse_step('I click the folder "ACCOUNT"', "x"), want)
+        self.assertEqual(tb_run.parse_step("I click {folder ACCOUNT 2}", "x"), ("folder", ("ACCOUNT 2",)))
+        self.assertEqual(tb_run.parse_step("I click {folder Local Folders}", "x"), ("folder", ("Local Folders",)))
+        self.assertEqual(tb_run.parse_step('I click "Inbox"', "x"), ("click", ("Inbox",)))
+
     def test_markup_inside_quotes_is_text(self):
         self.assertEqual(tb_run.parse_step('I type "{button X}" into "Nickname"', "x"), ("type", ("{button X}", "Nickname")))
 
@@ -130,6 +140,12 @@ class ParseTests(unittest.TestCase):
 
 
 class PlanTests(unittest.TestCase):
+    def test_a_folder_step_is_named_after_the_folder_not_the_account_address(self):
+        feature = tb_run.parse_feature("Feature: F\n  Scenario: S\n    Given Thunderbird is started with profile temporary\n"
+                                       "    When I click {folder ACCOUNT 2}\n")
+        names = [os.path.basename(n) for n, _ in tb_run.shot_plan(feature, "a.feature")]
+        self.assertEqual(names, ["01-before-folder-account-2.png", "01-then-after-folder-account-2.png"])
+
     def test_each_step_has_a_before_and_an_after(self):
         feature = tb_run.parse_feature(GOOD)
         plan = tb_run.shot_plan(feature, "tests/create-contact.feature")
@@ -507,6 +523,72 @@ class FakeMarionette:
         import tb_screen
         self.snapshots += 1
         return "data:image/png;base64," + base64.b64encode(tb_screen.write_png(2, 2, 3, [bytearray(6)] * 2)).decode()
+
+
+class FolderLookupTests(unittest.TestCase):
+    """Runner.locate_folder with a fake Marionette."""
+
+    def runner(self, reply, said):
+        calls = []
+
+        def js(script, *args):
+            calls.append(args)
+            return reply
+        tb = types.SimpleNamespace(m=types.SimpleNamespace(js=js))
+        return tb_run.Runner(tb, {}, {}, "out", say=said.append), calls
+
+    def box(self, **more):
+        return dict({"x": 1, "y": 2, "width": 3, "height": 4, "id": "one", "others": ["two"], "matches": 2}, **more)
+
+    def test_account_means_the_first_account_and_says_when_there_are_more(self):
+        said = []
+        runner, calls = self.runner(self.box(), said)
+        self.assertEqual(runner.locate_folder("ACCOUNT")["id"], "one")
+        self.assertEqual(calls, [("ACCOUNT", 1, [])])
+        self.assertTrue(any("ACCOUNT 2" in line for line in said))
+
+    def test_account_2_is_the_second_and_needs_no_note(self):
+        said = []
+        runner, calls = self.runner(self.box(), said)
+        runner.locate_folder("ACCOUNT 2")
+        self.assertEqual(calls, [("ACCOUNT 2", 2, [])])
+        self.assertEqual(said, [])
+
+    def test_a_name_is_looked_up_as_text(self):
+        said = []
+        runner, calls = self.runner(self.box(matches=1), said)
+        runner.locate_folder("Local Folders")
+        self.assertEqual(calls, [("Local Folders", 0, [])])
+        self.assertEqual(said, [])
+
+    def test_a_path_names_the_account_and_the_folders_inside_it(self):
+        said = []
+        runner, calls = self.runner(self.box(matches=1), said)
+        runner.locate_folder("ACCOUNT 2 > Archives > 2026")
+        self.assertEqual(calls, [("ACCOUNT 2", 2, ["Archives", "2026"])])
+        self.assertEqual(said, [])
+        runner, calls = self.runner(self.box(), [])
+        runner.locate_folder("Local Folders>Trash")
+        self.assertEqual(calls, [("Local Folders", 0, ["Trash"])])
+
+    def test_a_folder_that_is_not_in_the_account_is_named(self):
+        runner, _ = self.runner({"absent": "Inbox", "account": "Local Folders"}, [])
+        with self.assertRaises(LookupError) as e:
+            runner.locate_folder("ACCOUNT 2 > Inbox")
+        self.assertIn('no folder "Inbox" in Local Folders', str(e.exception))
+
+    def test_a_name_that_matches_more_rows_says_how_to_choose(self):
+        said = []
+        runner, _ = self.runner(self.box(matches=2), said)
+        runner.locate_folder("Inbox")
+        self.assertTrue(any("ACCOUNT 2 > Inbox" in line for line in said))
+
+    def test_a_missing_account_is_named_with_the_count(self):
+        runner, _ = self.runner({"missing": 1}, [])
+        with self.assertRaises(LookupError) as e:
+            runner.locate_folder("ACCOUNT 2")
+        self.assertIn("no account 2", str(e.exception))
+        self.assertIn("only 1", str(e.exception))
 
 
 class PopupShotTests(unittest.TestCase):

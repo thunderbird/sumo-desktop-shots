@@ -42,6 +42,11 @@ class Conversion(unittest.TestCase):
         self.assertEqual(self.steps("Choose {menu Settings} from the {menu Tools} menu."),
                          ["I choose {menu Settings} from the {menu Tools} menu"])
 
+    def test_a_folder_or_account_click(self):
+        self.assertEqual(self.steps("Click {folder ACCOUNT}."), ["I click {folder ACCOUNT}"])
+        self.assertEqual(self.steps("Click {folder ACCOUNT 2}"), ["I click {folder ACCOUNT 2}"])
+        self.assertEqual(self.steps("{folder Local Folders}"), ["I click {folder Local Folders}"])
+
     def test_a_chain_of_clicks_is_one_step_each(self):
         self.assertEqual(self.steps("Click {menu ☰}, then {menu Settings}."), ["I click {menu ☰}", "I click {menu Settings}"])
         self.assertEqual(self.steps("Click {menu ☰} > {menu Settings}"), ["I click {menu ☰}", "I click {menu Settings}"])
