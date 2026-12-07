@@ -433,10 +433,19 @@ class KeyTests(unittest.TestCase):
         field = {"x": 400, "y": 150, "width": 260, "height": 30}
         self.assertEqual(tb_run.crop_around(field, (1280, 800), pane=pane), {"x": 285, "y": 80, "width": 620, "height": 620})
 
-    def test_a_box_far_from_the_start_of_a_big_pane_is_centered(self):
+    def test_a_box_far_from_the_start_of_a_big_pane_keeps_its_outline_and_cuts_the_pane_least(self):
         pane = {"x": 285, "y": 80, "width": 995, "height": 700}
         save = {"x": 1150, "y": 700, "width": 100, "height": 40}
-        self.assertEqual(tb_run.crop_around(save, (1280, 800), pane=pane), {"x": 660, "y": 180, "width": 620, "height": 620})
+        # The crop ends 8 px (outline and gap) after the box, not at the window edge.
+        self.assertEqual(tb_run.crop_around(save, (1280, 800), pane=pane), {"x": 638, "y": 128, "width": 620, "height": 620})
+
+    def test_the_save_button_crop_keeps_the_left_of_the_form(self):
+        # Measured on ESR 153: the form starts at x=648 and Save ends at x=1253 (#12).
+        pane = {"x": 627, "y": 81, "width": 653, "height": 657.5}
+        save = {"x": 1180.4, "y": 682.5, "width": 72.6, "height": 29}
+        crop = tb_run.crop_around(save, (1280, 800), pane=pane)
+        self.assertLessEqual(crop["x"], 648)
+        self.assertGreaterEqual(crop["x"] + crop["width"], 1253 + 8)
 
     def test_only_the_part_of_a_pane_in_the_window_counts(self):
         pane = {"x": 285, "y": -300, "width": 995, "height": 2000}

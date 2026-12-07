@@ -685,17 +685,23 @@ def frame_around(box, crop, line=tb_shot.OUTLINE_PX, gap=OUTLINE_GAP):
             "width": box["width"] + 2 * (g + line), "height": box["height"] + 2 * (g + line)}
 
 
-def crop_start(box_start, box_size, pane_start, pane_size, window, size):
+def crop_start(box_start, box_size, pane_start, pane_size, window, size, margin=0):
     """Where a crop of `size` pixels starts on one axis. Without a pane, the crop is
     centered on the box. With a pane that fits in the crop, it is centered on the pane.
     With a bigger pane, it starts at the pane's edge if the box is in the first
-    `size` pixels, so that the pane is not cut on that side."""
+    `size` pixels, so that the pane is not cut on that side. If the box is far in a
+    bigger pane at the window's edge, the crop starts as far left as the box and its
+    outline (`margin` pixels) allow."""
     start = box_start + box_size / 2 - size / 2
     if pane_start is not None:
         if pane_size <= size:
             start = pane_start + pane_size / 2 - size / 2
         elif box_start >= pane_start and box_start + box_size <= pane_start + size:
             start = pane_start
+        elif start > window - size:
+            # The window edge would cut the crop. Start at the left of the pane or, if the
+            # box and its outline need it, further right, so that the pane is cut as little as possible.
+            start = max(pane_start, box_start + box_size + margin - size)
     return round(min(max(start, 0), window - size))
 
 
@@ -713,8 +719,9 @@ def crop_around(box, window, limit=tb_shot.MAX_PX, pane=None):
         left, top = max(pane["x"], 0), max(pane["y"], 0)
         p = {"x": left, "y": top, "width": min(pane["x"] + pane["width"], window[0]) - left,
              "height": min(pane["y"] + pane["height"], window[1]) - top}
-    return {"x": crop_start(box["x"], box["width"], p["x"], p["width"], window[0], width),
-            "y": crop_start(box["y"], box["height"], p["y"], p["height"], window[1], height),
+    margin = tb_shot.OUTLINE_PX + OUTLINE_GAP
+    return {"x": crop_start(box["x"], box["width"], p["x"], p["width"], window[0], width, margin),
+            "y": crop_start(box["y"], box["height"], p["y"], p["height"], window[1], height, margin),
             "width": width, "height": height}
 
 
