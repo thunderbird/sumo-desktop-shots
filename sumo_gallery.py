@@ -139,9 +139,12 @@ return null;
 LINKS_JS = """return [...document.querySelectorAll('a[href*="/gallery/image/"]')].map(
   a => [a.href, (a.querySelector('img')?.alt || a.title || a.textContent).trim()]);"""
 # The file input has no box of its own (a label stands in for it), and the title shows before the
-# file is chosen. So the dialog is open when #gallery-upload-modal shows, and the file is in when
-# the form's data-file is 1 (SUMO sets it when its own upload of the file is done).
-UPLOADED_JS = "const f = document.querySelector(arguments[0]); return !!f && f.dataset.file === '1';"
+# file is chosen. So the dialog is open when #gallery-upload-modal shows. SUMO keeps a person's
+# draft between visits and shows it in the dialog, and `data-file` is not a reliable sign. So the
+# script deletes a leftover draft first, and the file is in when the preview shows a new picture.
+IMG_JS = "const i = document.querySelector('.preview-image img'); return i ? i.src : null;"
+PREVIEW_JS = ("const i = document.querySelector('.preview-image img'); "
+              "return document.querySelector('.preview.file.on') && i ? i.src : null;")
 READY_JS = "return document.readyState === 'complete';"
 HAS_JS = "return !!document.querySelector(arguments[0]);"
 SHOWN_JS = "const e = document.querySelector(arguments[0]); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';"
@@ -184,8 +187,13 @@ def upload(title, description, path, locale, m, dry_run=False, say=print, site=S
             f"It would upload {path} ({os.path.getsize(path)} bytes) with title={title!r} and "
             f"description={description!r}. Nothing is uploaded.")
         return None
+    if m.js(PREVIEW_JS):  # a draft from an earlier visit: delete it, so that its picture is not mistaken for ours
+        m.cmd("WebDriver:ElementClick", {"id": find(m, f"{FORM} input[name=cancel][data-name=file]")})
+        if not wait_for(lambda: not m.js(PREVIEW_JS), 15):
+            raise Fail("SUMO did not delete the draft image that was in the Upload dialog.")
+    old = m.js(IMG_JS)
     m.cmd("WebDriver:ElementSendKeys", {"id": find(m, "#id_file"), "text": os.path.abspath(path)})
-    if not wait_for(lambda: m.js(UPLOADED_JS, FORM), file_timeout):
+    if not wait_for(lambda: (src := m.js(PREVIEW_JS)) and src != old, file_timeout):
         why = " ".join((m.js(ERRORS_JS) or "").split())
         raise Fail("SUMO did not take the file" + (f": {why}" if why else "."))
     problem = m.js(FILL_JS, {"locale": locale, "title": title, "description": description}, FORM)

@@ -26,7 +26,7 @@ class FakeFirefox:
 
     def __init__(self, mode="ok"):
         self.mode, self.calls, self.fills, self.url = mode, [], [], ""
-        self.file_sent = self.clicked_upload = False
+        self.file_sent = self.clicked_upload = self.deleted = False
 
     def cmd(self, name, params=None):
         params = params or {}
@@ -44,6 +44,8 @@ class FakeFirefox:
             return {"value": self.url}
         elif name == "WebDriver:ElementSendKeys":
             self.file_sent = True
+        elif name == "WebDriver:ElementClick" and params["id"].endswith("[data-name=file]"):
+            self.deleted = True
         elif name == "WebDriver:ElementClick" and params["id"].endswith("[name=upload]"):
             self.clicked_upload = True
             self.clicked_upload = True
@@ -52,8 +54,12 @@ class FakeFirefox:
     def js(self, script, *args):
         if script is g.SHOWN_JS:
             return True
-        if script is g.UPLOADED_JS:
-            return self.file_sent
+        if script is g.IMG_JS:
+            return "https://x/old.png" if self.mode == "stale-draft" else None
+        if script is g.PREVIEW_JS:
+            if self.file_sent:
+                return "https://x/new.png"
+            return "https://x/old.png" if self.mode == "stale-draft" and not self.deleted else None
         if script is g.LINKS_JS:
             old = [["https://x/en-US/gallery/image/1", "Title"]]
             new = [["https://x/en-US/gallery/image/7", "Title"]]
@@ -157,6 +163,17 @@ class Upload(unittest.TestCase):
         names = [c[0] for c in m.calls]
         self.assertLess(names.index("WebDriver:ElementSendKeys"), len(names) - 1)
         self.assertEqual(len(m.fills), 2)
+
+    def test_a_draft_from_an_earlier_visit_is_deleted_first(self):
+        url, m, _ = self.run_upload("stale-draft")
+        self.assertTrue(m.deleted)
+        names = [c for c in m.calls if c[0] == "WebDriver:ElementClick"]
+        self.assertTrue(any(c[1]["id"].endswith("[data-name=file]") for c in names))
+        self.assertEqual(url, "https://x/en-US/gallery/image/7")
+
+    def test_no_draft_means_nothing_is_deleted(self):
+        _, m, _ = self.run_upload("ok")
+        self.assertFalse(m.deleted)
 
     def test_a_dry_run_chooses_no_file_and_submits_nothing(self):
         url, m, out = self.run_upload("ok", dry_run=True)
