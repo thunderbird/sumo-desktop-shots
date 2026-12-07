@@ -136,8 +136,14 @@ class PlanTests(unittest.TestCase):
         names = [name for name, _ in plan]
         self.assertEqual(len(names), 10)  # five steps after the start
         self.assertEqual(names[0], os.path.join("create-contact", "en-US", "01-before-click-address-book.png"))
-        self.assertEqual(names[1], os.path.join("create-contact", "en-US", "01-after-click-address-book.png"))
-        self.assertEqual(names[-1], os.path.join("create-contact", "en-US", "05-after-choose-settings.png"))
+        self.assertEqual(names[1], os.path.join("create-contact", "en-US", "01-then-after-click-address-book.png"))
+        self.assertEqual(names[-1], os.path.join("create-contact", "en-US", "05-then-after-choose-settings.png"))
+
+    def test_the_after_shot_sorts_after_the_before_shot(self):
+        # In a folder, "after" would come before "before" (#12).
+        feature = tb_run.parse_feature(GOOD)
+        names = [os.path.basename(name) for name, _ in tb_run.shot_plan(feature, "x/create-contact.feature")]
+        self.assertEqual(names, sorted(names))
 
     def test_a_type_step_is_named_after_the_field(self):
         names = [n for n, _ in tb_run.shot_plan(tb_run.parse_feature(GOOD), "a.feature")]
@@ -255,6 +261,35 @@ def make_pack(path, locale="de", low="153.0", high="153.*"):
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("manifest.json", json.dumps(manifest))
         z.writestr(f"localization/{locale}/messenger/a.ftl", "books-pane-create-contact-button = Neuer Kontakt\n")
+
+
+class PackVersionTests(unittest.TestCase):
+    def app(self, constants):
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(d))
+        with zipfile.ZipFile(os.path.join(d, "omni.ja"), "w") as z:
+            if constants is not None:
+                z.writestr("modules/AppConstants.sys.mjs", constants)
+        return d
+
+    def test_a_beta_uses_its_display_version(self):
+        # application.ini says 162.0, but the packs are in the folder 162.0b4 (#12).
+        app = self.app('  MOZ_APP_VERSION: "162.0",\n  MOZ_APP_VERSION_DISPLAY: "162.0b4",\n')
+        self.assertEqual(tb_run.pack_version(app), "162.0b4")
+
+    def test_a_release_uses_its_version(self):
+        self.assertEqual(tb_run.pack_version(self.app('  MOZ_APP_VERSION_DISPLAY: "161.0",\n')), "161.0")
+
+    def test_an_esr_display_version_loses_its_esr(self):
+        self.assertEqual(tb_run.pack_version(self.app('  MOZ_APP_VERSION_DISPLAY: "153.6.0esr",\n')), "153.6.0")
+
+    def test_without_the_constant_the_version_of_the_app_is_used(self):
+        for constants in (None, "nothing here"):
+            app = self.app(constants)
+            original = tb_run.tb_shot.version_of
+            tb_run.tb_shot.version_of = lambda a: "159.0"
+            self.addCleanup(lambda: setattr(tb_run.tb_shot, "version_of", original))
+            self.assertEqual(tb_run.pack_version(app), "159.0")
 
 
 class FakeResponse:
@@ -532,10 +567,10 @@ class PopupShotTests(unittest.TestCase):
         folder = os.path.join(d, "menu", "en-US")
         os.makedirs(folder)
         said = []
-        tb_run.write_needs_hand(folder, [os.path.join(folder, "01-after-click-appmenu.png")], d, said.append)
+        tb_run.write_needs_hand(folder, [os.path.join(folder, "01-then-after-click-appmenu.png")], d, said.append)
         with open(os.path.join(folder, "NEEDS-HAND-MADE.txt"), encoding="utf-8") as f:
             text = f.read()
-        self.assertIn(os.path.join("menu", "en-US", "01-after-click-appmenu.png"), text)
+        self.assertIn(os.path.join("menu", "en-US", "01-then-after-click-appmenu.png"), text)
         self.assertEqual(said, [f"1 picture to make by hand: see {os.path.join('menu', 'en-US', 'NEEDS-HAND-MADE.txt')}"])
 
 

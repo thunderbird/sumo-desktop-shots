@@ -385,7 +385,8 @@ def shot_plan(feature, path, locale="en-US"):
             n += 1
             # A type step is named after the field, not the text.
             label = slug(f"{step.kind} {step.args[1] if step.kind == 'type' else step.args[0]}")
-            for phase in ("before", "after"):
+            # "after" would sort before "before" in a folder, so the after shot is "then-after".
+            for phase in ("before", "then-after"):
                 plan.append((os.path.join(folder, f"{n:02d}-{phase}-{label}.png"), step))
     return plan
 
@@ -428,6 +429,23 @@ def check_pack(path, locale, version):
         return int(head) if head.isdigit() else default
     if not (major(gecko.get("strict_min_version", "0"), 0) <= major(version, 0) <= major(gecko.get("strict_max_version", "9999"), 9999)):
         raise RuntimeError(f"{path} is for Thunderbird {gecko.get('strict_min_version')} to {gecko.get('strict_max_version')}, not {version}")
+
+
+DISPLAY_VERSION = re.compile(r'MOZ_APP_VERSION_DISPLAY:\s*"([^"]+)"')
+
+
+def pack_version(app):
+    """The version that names the language pack of an app on ftp.mozilla.org. A beta build
+    says 162.0 in application.ini, but its packs are in the folder 162.0b4, the number
+    that omni.ja has as MOZ_APP_VERSION_DISPLAY. Falls back to the version of the app."""
+    try:
+        with zipfile.ZipFile(omni_of(app)) as z:
+            found = DISPLAY_VERSION.search(z.read("modules/AppConstants.sys.mjs").decode("utf-8", "replace"))
+        if found:
+            return re.sub(r"esr$", "", found.group(1))  # an ESR folder name is the version and "esr", tried below
+    except (OSError, KeyError, RuntimeError, zipfile.BadZipFile):
+        pass
+    return tb_shot.version_of(app)
 
 
 def language_pack(version, locale, cache=CACHE, fetch=urllib.request.urlopen, say=print):
@@ -808,7 +826,7 @@ def run_feature(feature, path, app, out, locale="en-US", say=print, labels=None)
     if locale == "en-US":
         strings = read_strings(omni_of(app), locale)
     else:
-        pack = language_pack(tb_shot.version_of(app), locale, say=say)
+        pack = language_pack(pack_version(app), locale, say=say)
         strings = read_strings(pack, locale)
     plan = shot_plan(feature, path, locale)
     names = iter(name for name, _ in plan)
