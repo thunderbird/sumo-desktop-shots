@@ -19,6 +19,8 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
   `shared/sumo-gallery-cases.json` holds test cases that both test suites read. Firefox blocks
   add-ons from support.mozilla.org, so the add-on works on staging only until a person changes
   `extensions.webextensions.restrictedDomains` in their own Firefox. Never change that setting for them.
+- The Chrome add-on is the same folder: `uv run make_chrome_addon.py` writes `addon/dist-chrome/` (gitignored).
+  Change shared files in `addon/`, never in `dist-chrome/`.
 - File dialogs (`--file-dialogs`) refuse in an admin user or one with iCloud Drive. Run them in
   a separate empty standard user.
 - Traps measured in sumo-linter #39, #40, #55, #56:
@@ -40,4 +42,5 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
   - `uv run python test_tb_screen.py` (25)
   - `uv run python test_kb_post.py` (20)
   - `uv run python test_sumo_gallery.py` (28)
-  - `node --test addon/test/*.test.js` (11, the Firefox add-on, #17)
+  - `uv run python test_make_chrome_addon.py` (6)
+  - `node --test addon/test/*.test.js` (11, the add-on, #17)

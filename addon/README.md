@@ -18,7 +18,18 @@ The add-on stays loaded until you quit Firefox. It never asks for a password and
 When the upload is done, the window shows the address of the new image and copies `[[Image:TITLE]]` to
 the clipboard (a checkbox stops that).
 
-## Production
+## Chrome
+
+```
+uv run make_chrome_addon.py
+```
+
+Then open `chrome://extensions`, turn on Developer mode, click "Load unpacked", and pick `addon/dist-chrome/`.
+The window and the upload code are the same as in Firefox. Chrome has no restricted list, so production works.
+Visit SUMO once in that Chrome and sign in first. A Chrome that never visited SUMO gets SUMO's Client Challenge
+page, and the add-on says so.
+
+## Production (Firefox)
 
 Firefox blocks add-ons from `support.mozilla.org`. Staging works at once. For production, open
 `about:config` and take `support.mozilla.org` out of `extensions.webextensions.restrictedDomains`.

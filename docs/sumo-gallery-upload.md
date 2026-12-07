@@ -7,9 +7,9 @@ read, so a difference makes a test fail.
 
 ## The two programs
 
-| | `sumo_gallery.py` | `addon/` |
+| | `sumo_gallery.py` | `addon/` (Firefox, and Chrome through `make_chrome_addon.py`) |
 |---|---|---|
-| Runs in | A second Firefox that Marionette drives | The Firefox that the person uses |
+| Runs in | A second Firefox that Marionette drives | The browser that the person uses |
 | Gets past the Client Challenge by | Being a real browser | Being a real browser |
 | Uploads by | Clicking in the Upload dialog | `fetch` to the same two addresses that the dialog uses |
 | Picture from | `--image` (URL or file), `--clipboard` (macOS) | The clipboard, read by the prompt window |
@@ -42,10 +42,20 @@ read, so a difference makes a test fail.
 9. SUMO checks the `Origin` of a POST (Django CSRF). A request from an add-on page has the origin
    `moz-extension://...` and gets HTTP 403. The add-on sets `Origin` and `Referer` to the site for
    its own requests to SUMO (`addon/background.js`, `webRequestBlocking`).
-10. Firefox blocks add-ons from `support.mozilla.org`: it is in `extensions.webextensions.restrictedDomains`.
+10. Chrome needs no exception, and its Origin rewrite is a `declarativeNetRequest` rule (`addon/background.chrome.js`).
+    The Client Challenge sets a cookie when a normal tab visits SUMO. A Chrome that never visited SUMO
+    gets the challenge page from `fetch`, and the add-on tells the person to open SUMO first.
+11. Firefox blocks add-ons from `support.mozilla.org`: it is in `extensions.webextensions.restrictedDomains`.
     Every `fetch` from the add-on to production fails with a network error. Staging
     (`support.allizom.org`) is not on the list. The add-on explains this in its error message. The
     script is not affected, because it is not an add-on.
+
+## The Chrome version
+
+`addon/` holds both. `sumo.js` and the prompt window (`prompt.html`, `prompt.js`, `prompt.css`) are shared. Only
+`manifest.json` (Firefox, Manifest V2) and `manifest.chrome.json` with `background.chrome.js` (Chrome, Manifest V3)
+differ. `uv run make_chrome_addon.py` copies the files into `addon/dist-chrome/` (not in git). `test_make_chrome_addon.py`
+makes sure that the shared files are the same and that both manifests ask for the same sites.
 
 ## Keep in step
 

@@ -4,6 +4,8 @@
 
 "use strict";
 
+// Firefox has `browser`, Chrome has `chrome`. Both give promises here.
+const api = globalThis.browser || globalThis.chrome;
 const $ = id => document.getElementById(id);
 let picture = null;
 
@@ -96,14 +98,14 @@ $("form").addEventListener("submit", async event => {
   }
 });
 
-browser.storage.local.get({ site: "production", locale: "en-US", copy: true }).then(saved => {
+api.storage.local.get({ site: "production", locale: "en-US", copy: true }).then(saved => {
   $("site").value = saved.site;
   $("locale").value = saved.locale;
   $("copy").checked = saved.copy;
 });
 for (const id of ["site", "locale", "copy"]) {
   $(id).addEventListener("change", () => {
-    browser.storage.local.set({
+    api.storage.local.set({
       site: $("site").value,
       locale: $("locale").value,
       copy: $("copy").checked,

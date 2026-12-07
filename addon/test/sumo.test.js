@@ -153,10 +153,13 @@ test("each problem has its own message", async () => {
 
 test("a blocked site is explained: production is on Firefox's restricted list", async () => {
   const blocked = async () => { throw new TypeError("NetworkError when attempting to fetch resource."); };
-  await assert.rejects(S.upload(args(blocked, { site: "https://support.mozilla.org" })),
+  await assert.rejects(S.upload(args(blocked, { site: "https://support.mozilla.org", firefox: true })),
                        /Firefox blocks add-ons from support\.mozilla\.org.*restrictedDomains/);
-  await assert.rejects(S.upload(args(blocked, { site: "https://support.allizom.org" })),
-                       /^Fail: Firefox could not reach https:\/\/support\.allizom\.org\./);
+  await assert.rejects(S.upload(args(blocked, { site: "https://support.allizom.org", firefox: true })),
+                       /^Fail: The browser could not reach https:\/\/support\.allizom\.org\./);
+  // Chrome has no such list, so a network error there is an ordinary network error.
+  await assert.rejects(S.upload(args(blocked, { site: "https://support.mozilla.org", firefox: false })),
+                       /^Fail: The browser could not reach https:\/\/support\.mozilla\.org\./);
 });
 
 test("a failed draft delete stops the upload", async () => {

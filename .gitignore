@@ -6,3 +6,6 @@
 
 __pycache__/
 /.cache/
+
+# The Chrome add-on that make_chrome_addon.py builds from addon/ (#17)
+/addon/dist-chrome/

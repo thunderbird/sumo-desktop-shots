@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Upload to SUMO (experimental)",
+  "version": "0.1.0",
+  "description": "Uploads the picture on the clipboard to the SUMO image gallery, signed in as you. Experimental.",
+  "permissions": [
+    "clipboardRead",
+    "clipboardWrite",
+    "contextMenus",
+    "storage",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "https://support.mozilla.org/*",
+    "https://support.allizom.org/*"
+  ],
+  "background": {
+    "service_worker": "background.chrome.js"
+  },
+  "action": {
+    "default_title": "Upload clipboard image to SUMO"
+  }
+}

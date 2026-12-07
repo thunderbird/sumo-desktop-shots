@@ -57,15 +57,19 @@
 
   // Firefox stops add-ons from reaching some Mozilla sites, support.mozilla.org among them
   // (the extensions.webextensions.restrictedDomains setting). Staging is not on that list.
-  function unreachable(site) {
-    if (new URL(site).hostname === "support.mozilla.org") {
+  function isFirefox() {
+    return typeof navigator !== "undefined" && /Firefox\//.test(navigator.userAgent);
+  }
+
+  function unreachable(site, firefox = isFirefox()) {
+    if (firefox && new URL(site).hostname === "support.mozilla.org") {
       return "Firefox blocks add-ons from support.mozilla.org. To allow it in your own Firefox, " +
              "open about:config and take support.mozilla.org out of the list in " +
              "extensions.webextensions.restrictedDomains, then try again. Firefox sets this limit " +
              "to protect Mozilla's own sites, so change it only in a Firefox that you use for this " +
              "add-on. Staging (support.allizom.org) works without the change.";
     }
-    return `Firefox could not reach ${site}.`;
+    return `The browser could not reach ${site}.`;
   }
 
   function galleryUrl(locale, site) {
@@ -136,7 +140,7 @@
 
   // Upload one picture. `fetch` is the browser's, with the person's SUMO session.
   async function upload({ fetch, site, locale = "en-US", blob, filename, title, description,
-                          visibleTo = "public", say = () => {} }) {
+                          visibleTo = "public", say = () => {}, firefox = isFirefox() }) {
     const problem = checkText(title, description);
     if (problem) {
       throw new Fail(problem);
@@ -151,15 +155,15 @@
     try {
       gallery = await fetch(url, { credentials: "include" });
     } catch (e) {
-      throw new Fail(unreachable(site));
+      throw new Fail(unreachable(site, firefox));
     }
     const page = parseGalleryPage(await gallery.text());
     if (page.challenge) {
       throw new Fail("SUMO shows its Client Challenge page. Open " + site +
-                     " in this Firefox, wait for the page to load, then try again.");
+                     " in this browser, wait for the page to load, then try again.");
     }
     if (signedOut(gallery.url)) {
-      throw new Fail(SESSION_ENDED + " Sign in to SUMO in this Firefox, then try again.");
+      throw new Fail(SESSION_ENDED + " Sign in to SUMO in this browser, then try again.");
     }
     if (!page.hasUploadLink || !page.hasForm || !page.csrf) {
       throw new Fail("The gallery page has no Upload link. SUMO may have changed the page, " +
