@@ -28,7 +28,8 @@ uv run make_chrome_addon.py
 ```
 
 Then open `chrome://extensions`, turn on Developer mode, click "Load unpacked", and pick `addon/dist-chrome/`.
-The window and the upload code are the same as in Firefox. Chrome has no restricted list, so production works.
+The window and the upload code are the same as in Firefox. Chrome has no restricted list, so production
+should work. A full upload to staging worked in Chromium (2026-12-07). Production in Chrome is not tested yet.
 Visit SUMO once in that Chrome and sign in first. A Chrome that never visited SUMO gets SUMO's Client Challenge
 page, and the add-on says so.
 

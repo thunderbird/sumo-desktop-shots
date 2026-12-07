@@ -43,6 +43,7 @@ read, so a difference makes a test fail.
    `moz-extension://...` and gets HTTP 403. The add-on sets `Origin` and `Referer` to the site for
    its own requests to SUMO (`addon/background.js`, `webRequestBlocking`).
 10. Chrome needs no exception, and its Origin rewrite is a `declarativeNetRequest` rule (`addon/background.chrome.js`).
+    A full upload from the Chrome add-on to staging worked in Chromium on 2026-12-07. Production in Chrome is not tested yet.
     The Client Challenge sets a cookie when a normal tab visits SUMO. A Chrome that never visited SUMO
     gets the challenge page from `fetch`, and the add-on tells the person to open SUMO first.
 11. Firefox blocks add-ons from `support.mozilla.org`: it is in `extensions.webextensions.restrictedDomains`.
