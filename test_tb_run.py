@@ -383,6 +383,15 @@ class LanguagePackTests(unittest.TestCase):
         self.assertIn('user_pref("intl.locale.requested", "de");',
                       tb_shot.user_js(2829, extra=prefs).splitlines())
 
+    def test_the_prefs_make_a_signed_in_profile_scan_for_the_pack(self):
+        # A signed-in profile knows the version and build of its last run. With the same
+        # values, Thunderbird does not register a new language pack file (#12).
+        prefs = tb_run.locale_prefs("de")
+        self.assertEqual(prefs["extensions.lastAppBuildId"], "")
+        self.assertEqual(prefs["extensions.lastAppVersion"], "")
+        lines = tb_shot.user_js(2829, extra=prefs).splitlines()
+        self.assertIn('user_pref("extensions.lastAppBuildId", "");', lines)
+
     def test_the_pack_is_copied_into_the_profile(self):
         # The profile folder is made before Thunderbird starts, so a fake program is enough.
         app = os.path.join(self.dir, "App.app")
@@ -544,32 +553,40 @@ class FolderLookupTests(unittest.TestCase):
         said = []
         runner, calls = self.runner(self.box(), said)
         self.assertEqual(runner.locate_folder("ACCOUNT")["id"], "one")
-        self.assertEqual(calls, [("ACCOUNT", 1, [])])
+        self.assertEqual(calls, [("ACCOUNT", 1, [], [None])])
         self.assertTrue(any("ACCOUNT 2" in line for line in said))
 
     def test_account_2_is_the_second_and_needs_no_note(self):
         said = []
         runner, calls = self.runner(self.box(), said)
         runner.locate_folder("ACCOUNT 2")
-        self.assertEqual(calls, [("ACCOUNT 2", 2, [])])
+        self.assertEqual(calls, [("ACCOUNT 2", 2, [], [None])])
         self.assertEqual(said, [])
 
     def test_a_name_is_looked_up_as_text(self):
         said = []
         runner, calls = self.runner(self.box(matches=1), said)
         runner.locate_folder("Local Folders")
-        self.assertEqual(calls, [("Local Folders", 0, [])])
+        self.assertEqual(calls, [("Local Folders", 0, [], [None])])
         self.assertEqual(said, [])
 
     def test_a_path_names_the_account_and_the_folders_inside_it(self):
         said = []
         runner, calls = self.runner(self.box(matches=1), said)
         runner.locate_folder("ACCOUNT 2 > Archives > 2026")
-        self.assertEqual(calls, [("ACCOUNT 2", 2, ["Archives", "2026"])])
+        self.assertEqual(calls, [("ACCOUNT 2", 2, ["Archives", "2026"], [None, "archive", None])])
         self.assertEqual(said, [])
         runner, calls = self.runner(self.box(), [])
         runner.locate_folder("Local Folders>Trash")
-        self.assertEqual(calls, [("Local Folders", 0, ["Trash"])])
+        self.assertEqual(calls, [("Local Folders", 0, ["Trash"], [None, "trash"])])
+
+    def test_a_standard_folder_is_also_found_by_its_type(self):
+        # Thunderbird shows "Posteingang" in German, but the row has the type inbox in every language.
+        runner, calls = self.runner(self.box(matches=1), [])
+        runner.locate_folder("ACCOUNT 2 > Inbox")
+        self.assertEqual(calls[0][3], [None, "inbox"])
+        runner.locate_folder("Sent")
+        self.assertEqual(calls[1][3], ["sent"])
 
     def test_a_folder_that_is_not_in_the_account_is_named(self):
         runner, _ = self.runner({"absent": "Inbox", "account": "Local Folders"}, [])

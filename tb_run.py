@@ -408,7 +408,7 @@ def pack_id(locale):
 
 
 def locale_prefs(locale):
-    """Prefs that start Thunderbird in `locale` with an unsigned language pack."""
+    """Prefs that start Thunderbird in `locale` with an unsigned language pack, also in a signed-in profile."""
     return {
         "intl.locale.requested": locale,
         "intl.locale.matchOS": False,
@@ -416,6 +416,11 @@ def locale_prefs(locale):
         "extensions.enabledScopes": 15,
         "xpinstall.signatures.required": False,
         "extensions.langpacks.signatures.required": False,
+        # A signed-in profile remembers the version and build of the last run. If they are
+        # the same, Thunderbird does not scan the extensions folder, and a new language pack
+        # file is not registered (#12).
+        "extensions.lastAppBuildId": "",
+        "extensions.lastAppVersion": "",
     }
 
 
@@ -593,12 +598,17 @@ if (popup && popup.state == 'open' && typeof el.screenX == 'number') {
 return Object.assign({ x: ox + r.x, y: oy + r.y, width: r.width, height: r.height, pane: paneOf(el, ox, oy) }, note);
 """
 
+# The standard folders, by their English names. Thunderbird shows them in the language of
+# the window ("Posteingang"), but each row has the same type in every language.
+FOLDER_TYPES = {"inbox": "inbox", "drafts": "drafts", "sent": "sent", "archives": "archive", "archive": "archive",
+                "spam": "junk", "junk": "junk", "trash": "trash", "outbox": "outbox", "templates": "templates"}
+
 # A folder or an account in the folder pane, for `I click the folder "NAME"`. The first
 # name is the text of a row, or ACCOUNT (the first account) or ACCOUNT 2 (the second). The
 # accounts are the rows that have a server type. `rest` is the names of folders inside
 # that account, in order: "ACCOUNT 2 > Archives > 2026".
 FOLDER_JS = DOCS_JS + """
-const [name, number, rest] = arguments;
+const [name, number, rest, types] = arguments;
 const rows = [];
 for (const { doc, ox, oy } of documents()) {
   const tree = doc.getElementById('folderTree');
@@ -615,17 +625,20 @@ for (const { doc, ox, oy } of documents()) {
   if ((top && top.hidden) || (panel && tabs && tabs.currentTabInfo && tabs.currentTabInfo.panel != panel)) continue;
   for (const li of tree.querySelectorAll('li[is=folder-tree-row]')) {
     if (!isShown(li)) continue;
-    rows.push({ li, ox, oy, text: (li.querySelector('.name') || li).textContent.trim(), key: li.getAttribute('data-server-key') });
+    rows.push({ li, ox, oy, text: (li.querySelector('.name') || li).textContent.trim(), key: li.getAttribute('data-server-key'),
+                type: li.getAttribute('data-folder-type') });
   }
 }
+// A standard folder is also found by its type, because its name is in the language of the window.
+const is = (r, text, type) => r.text == text || (!!type && r.type == type);
 const accounts = rows.filter((r) => r.li.hasAttribute('data-server-type'));
 if (number && !accounts.length) return null;
 if (number && !accounts[number - 1]) return { missing: accounts.length };
-let pick = number ? accounts[number - 1] : rows.find((r) => r.text == name);
+let pick = number ? accounts[number - 1] : rows.find((r) => is(r, name, types[0]));
 if (!pick) return null;
 const first = pick;
-for (const part of rest) {
-  pick = rows.slice(rows.indexOf(pick) + 1).find((r) => r.key == first.key && r.text == part);
+for (const [i, part] of rest.entries()) {
+  pick = rows.slice(rows.indexOf(pick) + 1).find((r) => r.key == first.key && is(r, part, types[i + 1]));
   if (!pick) return { absent: part, account: first.text };
 }
 // The row itself, not the list item, which also holds the subfolders.
@@ -634,7 +647,7 @@ const { ox, oy } = pick;
 window.__tbRun = { el, shown: el };
 el.scrollIntoView({ block: 'nearest' });
 const r = el.getBoundingClientRect();
-const same = number ? accounts : rows.filter((r) => r.text == name);
+const same = number ? accounts : rows.filter((r) => is(r, name, types[0]));
 return { x: ox + r.x, y: oy + r.y, width: r.width, height: r.height, pane: paneOf(el, ox, oy),
          matches: rest.length ? 1 : same.length, id: pick.text, others: same.filter((r) => r != pick).slice(0, 3).map((r) => r.text) };
 """
@@ -828,9 +841,10 @@ class Runner:
         first, *rest = [part.strip() for part in name.split(">")]
         m = re.fullmatch(r"ACCOUNT(?:\s+(\d+))?", first)
         number = int(m.group(1) or 1) if m else 0
+        types = [FOLDER_TYPES.get(part.lower()) for part in [first] + rest]
         deadline = time.time() + 10
         while time.time() < deadline:
-            found = self.tb.m.js(FOLDER_JS, first, number, rest)
+            found = self.tb.m.js(FOLDER_JS, first, number, rest, types)
             if found and "x" in found:
                 if number and not rest and found["matches"] > 1 and not m.group(1):
                     self.say(f"  note: {found['matches']} accounts in the folder pane; using {found['id']} "
