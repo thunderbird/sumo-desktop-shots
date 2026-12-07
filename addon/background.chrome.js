@@ -11,9 +11,11 @@
 const MENU_ID = "upload-clipboard-image-to-sumo";
 const SITES = ["https://support.mozilla.org", "https://support.allizom.org"];
 
-function openPrompt() {
+// `from` is the page that the person started from. The window picks production or staging from it.
+function openPrompt(from) {
+  const query = from ? "?from=" + encodeURIComponent(from) : "";
   return chrome.windows.create({
-    url: chrome.runtime.getURL("prompt.html"),
+    url: chrome.runtime.getURL("prompt.html") + query,
     type: "popup",
     width: 560,
     height: 760,
@@ -57,10 +59,10 @@ chrome.runtime.onInstalled.addListener(() => {
 
 chrome.runtime.onStartup.addListener(setOriginRules);
 
-chrome.contextMenus.onClicked.addListener(info => {
+chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === MENU_ID) {
-    openPrompt();
+    openPrompt(info.pageUrl || (tab && tab.url));
   }
 });
 
-chrome.action.onClicked.addListener(openPrompt);
+chrome.action.onClicked.addListener(tab => openPrompt(tab && tab.url));

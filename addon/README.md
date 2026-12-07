@@ -14,6 +14,9 @@ Plain JavaScript, no build step, no packages.
    toolbar button).
 5. Check the title, the description, the site and the locale, then click Upload.
 
+The window starts on production if you started from a `support.mozilla.org` page. From any other page it starts
+on staging. You can change the site in the window.
+
 The add-on stays loaded until you quit Firefox. It never asks for a password and never stores one.
 When the upload is done, the window shows the address of the new image and copies `[[Image:TITLE]]` to
 the clipboard (a checkbox stops that).

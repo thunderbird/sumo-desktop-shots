@@ -7,9 +7,11 @@
 const MENU_ID = "upload-clipboard-image-to-sumo";
 
 // The right-click item and the toolbar button open the same small window.
-function openPrompt() {
+// `from` is the page that the person started from. The window picks production or staging from it.
+function openPrompt(from) {
+  const query = from ? "?from=" + encodeURIComponent(from) : "";
   return browser.windows.create({
-    url: browser.runtime.getURL("prompt.html"),
+    url: browser.runtime.getURL("prompt.html") + query,
     type: "popup",
     width: 560,
     height: 760,
@@ -24,13 +26,13 @@ browser.runtime.onInstalled.addListener(() => {
   });
 });
 
-browser.contextMenus.onClicked.addListener(info => {
+browser.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === MENU_ID) {
-    openPrompt();
+    openPrompt(info.pageUrl || (tab && tab.url));
   }
 });
 
-browser.browserAction.onClicked.addListener(openPrompt);
+browser.browserAction.onClicked.addListener(tab => openPrompt(tab && tab.url));
 
 // SUMO checks the Origin of a POST (Django CSRF), and a request from an add-on page has the origin
 // moz-extension://... Set Origin and Referer to SUMO's own address, for requests that this add-on

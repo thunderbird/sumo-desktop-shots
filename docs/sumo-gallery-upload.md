@@ -50,6 +50,12 @@ read, so a difference makes a test fail.
     (`support.allizom.org`) is not on the list. The add-on explains this in its error message. The
     script is not affected, because it is not an add-on.
 
+## Which site
+
+The add-on starts a window from a page. If that page is on `support.mozilla.org`, the window starts on production.
+From any other page it starts on staging. The person can change it in the window, for that upload only.
+`sumo_gallery.py` has no page to start from, so it uses production unless you pass `--staging`.
+
 ## The Chrome version
 
 `addon/` holds both. `sumo.js` and the prompt window (`prompt.html`, `prompt.js`, `prompt.css`) are shared. Only

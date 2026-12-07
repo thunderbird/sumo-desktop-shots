@@ -20,6 +20,9 @@ test("the shared cases: sites, gallery addresses, markup, and text checks", () =
   for (const c of cases.gallery_url) {
     assert.equal(S.galleryUrl(c.locale, S.SITES[c.site]), c.url);
   }
+  for (const c of cases.default_site) {
+    assert.equal(S.defaultSite(c.from), c.site, String(c.from));
+  }
   for (const c of cases.markup) {
     assert.equal(S.markup(c.title), c.markup);
   }

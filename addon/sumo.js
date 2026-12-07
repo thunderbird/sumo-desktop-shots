@@ -72,6 +72,17 @@
     return `The browser could not reach ${site}.`;
   }
 
+  // The site that the window starts with: production when the person starts the add-on from a
+  // support.mozilla.org page, staging from any other page. The person can change it in the window.
+  // (sumo_gallery.py has no page to start from. It uses production unless you pass --staging.)
+  function defaultSite(pageUrl) {
+    try {
+      return new URL(pageUrl).hostname === "support.mozilla.org" ? "production" : "staging";
+    } catch (e) {
+      return "staging";
+    }
+  }
+
   function galleryUrl(locale, site) {
     return `${site}/${locale}/gallery/images`;
   }
@@ -223,6 +234,6 @@
     return done.url;
   }
 
-  return { SITES, TITLE_MIN, TITLE_MAX, Fail, markup, checkText, galleryUrl, unreachable, signedOut,
+  return { SITES, TITLE_MIN, TITLE_MAX, Fail, markup, checkText, defaultSite, galleryUrl, unreachable, signedOut,
            parseGalleryPage, filenameFor, upload };
 });

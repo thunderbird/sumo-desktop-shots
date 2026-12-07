@@ -4,6 +4,17 @@
     "production": "https://support.mozilla.org",
     "staging": "https://support.allizom.org"
   },
+  "default_site_note": "Only the add-on has a page to start from. sumo_gallery.py uses production unless --staging.",
+  "default_site": [
+    {"from": "https://support.mozilla.org/en-US/kb/folder-pane", "site": "production"},
+    {"from": "https://support.mozilla.org/", "site": "production"},
+    {"from": "https://support.allizom.org/en-US/kb/folder-pane", "site": "staging"},
+    {"from": "https://example.com/", "site": "staging"},
+    {"from": "https://support.mozilla.org.example.com/", "site": "staging"},
+    {"from": "about:blank", "site": "staging"},
+    {"from": "", "site": "staging"},
+    {"from": null, "site": "staging"}
+  ],
   "gallery_url": [
     {"site": "production", "locale": "en-US", "url": "https://support.mozilla.org/en-US/gallery/images"},
     {"site": "staging", "locale": "de", "url": "https://support.allizom.org/de/gallery/images"}

@@ -13,3 +13,4 @@ button { font: inherit; padding: 6px 14px; }
 #status { min-height: 1.4em; margin-top: 12px; }
 #status.error { color: #b00020; font-weight: 600; }
 #result code { user-select: all; font-size: 15px; }
+.hint { margin: 4px 0 0; font-size: 13px; color: #5b5b66; }

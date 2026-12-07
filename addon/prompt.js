@@ -98,15 +98,16 @@ $("form").addEventListener("submit", async event => {
   }
 });
 
-api.storage.local.get({ site: "production", locale: "en-US", copy: true }).then(saved => {
-  $("site").value = saved.site;
+// The site comes from the page that the person started from, not from the last upload.
+$("site").value = SumoGallery.defaultSite(new URLSearchParams(location.search).get("from"));
+
+api.storage.local.get({ locale: "en-US", copy: true }).then(saved => {
   $("locale").value = saved.locale;
   $("copy").checked = saved.copy;
 });
-for (const id of ["site", "locale", "copy"]) {
+for (const id of ["locale", "copy"]) {
   $(id).addEventListener("change", () => {
     api.storage.local.set({
-      site: $("site").value,
       locale: $("locale").value,
       copy: $("copy").checked,
     });
