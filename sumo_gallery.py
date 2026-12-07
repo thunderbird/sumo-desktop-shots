@@ -12,33 +12,36 @@
     uv run sumo_gallery.py login [--staging] [--firefox PATH]
     uv run sumo_gallery.py upload --title TITLE --description TEXT
                           (--image URL-OR-FILE | --clipboard)
-                          [--locale en-US] [--staging] [--dry-run]
+                          [--locale en-US] [--visible-to public] [--staging] [--firefox PATH] [--dry-run]
 
 `login` opens Firefox with its own profile in .auth/sumo-firefox (gitignored). You sign in to SUMO
 there yourself. The script never types or stores a password. Close Firefox when you are done.
-`upload` reads the SUMO session cookies from that profile, opens the upload form, and posts the
-title, the description and the picture. It prints the address of the new gallery page.
+`upload` starts Firefox on that profile and drives it with Marionette (a plain script cannot pass
+SUMO's Client Challenge page). This is a stopgap: when the SUMO team gives us an API key or
+another way past the challenge, use plain HTTP requests instead (see git commit 648a364). It opens the upload form, fills in the title and the description,
+attaches the picture, and submits. It prints the address of the new gallery page. Firefox opens a
+window while it works. Quit any other Firefox that uses the same profile first.
 
 --staging uses https://support.allizom.org and its own profile, .auth/sumo-firefox-stage. Run
 `login --staging` once for it. Staging has its own accounts and its own gallery.
 
---clipboard needs macOS (it uses osascript). Standard library only.
+--clipboard needs macOS (it uses osascript). Standard library only (it imports tb_shot.py for the Marionette client).
 """
 
 import argparse
-import http.cookiejar
-import mimetypes
+import contextlib
+import json
 import os
-import re
 import shutil
-import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import uuid
+
+import tb_shot
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 PROFILE = os.path.join(REPO, ".auth", "sumo-firefox")
@@ -57,35 +60,8 @@ def target(staging):
     return (STAGE_SITE, STAGE_PROFILE) if staging else (SITE, PROFILE)
 
 
-def upload_url(locale, site=SITE):
-    return f"{site}/{locale}/gallery/upload/image"
-
-
-def read_cookies(profile, host="support.mozilla.org"):
-    """The SUMO cookies of a Firefox profile, as a CookieJar. Firefox locks the file, so copy it."""
-    src = os.path.join(profile, "cookies.sqlite")
-    if not os.path.exists(src):
-        raise Fail("No SUMO session yet. Run: uv run sumo_gallery.py login" + FLAG.get(host, ""))
-    jar = http.cookiejar.CookieJar()
-    with tempfile.TemporaryDirectory() as tmp:
-        dst = os.path.join(tmp, "cookies.sqlite")
-        shutil.copy(src, dst)
-        for ext in ("-wal", "-shm"):  # Firefox keeps recent cookies in the write-ahead log
-            if os.path.exists(src + ext):
-                shutil.copy(src + ext, dst + ext)
-        db = sqlite3.connect(dst)
-        try:
-            rows = db.execute(
-                "select name, value, host, path, expiry, isSecure from moz_cookies "
-                "where host = ? or host = ?", (host, "." + host)).fetchall()
-        finally:
-            db.close()
-    for name, value, host, path, expiry, secure in rows:
-        jar.set_cookie(http.cookiejar.Cookie(
-            0, name, value, None, False, host, True, host.startswith("."), path, True,
-            bool(secure), expiry // 1000 if expiry > 1e11 else expiry or None, not expiry,
-            None, None, {}))
-    return jar
+def gallery_url(locale, site=SITE):
+    return f"{site}/{locale}/gallery/images"
 
 
 def picture(image, clipboard, work):
@@ -116,70 +92,97 @@ def picture(image, clipboard, work):
     return image
 
 
-def multipart(fields, file_field, path):
-    """Body and content type for a multipart form with one file."""
-    boundary = uuid.uuid4().hex
-    out = []
-    for k, v in fields.items():
-        out.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'
-                   .encode())
-    mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
-    name = os.path.basename(path).replace('"', "")
-    out.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{file_field}"; '
-               f'filename="{name}"\r\nContent-Type: {mime}\r\n\r\n'.encode())
-    with open(path, "rb") as f:
-        out.append(f.read())
-    out.append(f"\r\n--{boundary}--\r\n".encode())
-    return b"".join(out), f"multipart/form-data; boundary={boundary}"
-
-
-def form_fields(html):
-    """The hidden fields of the upload form (the CSRF token and others), as a dict."""
-    fields = {}
-    for tag in re.findall(r"<input\b[^>]*>", html):
-        if re.search(r'type=["\']hidden["\']', tag):
-            n = re.search(r'name=["\']([^"\']+)', tag)
-            v = re.search(r'value=["\']([^"\']*)', tag)
-            if n:
-                fields[n.group(1)] = v.group(1) if v else ""
-    return fields
-
-
 def signed_out(url):
     return any(p in url for p in ("/users/login", "/users/auth", "accounts.firefox.com"))
 
 
-def upload(title, description, path, locale, jar, dry_run=False, say=print, site=SITE):
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-    url = upload_url(locale, site)
+ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
+
+
+def find(m, css):
+    """The Marionette element for a CSS selector, or None."""
     try:
-        page = opener.open(urllib.request.Request(url), timeout=60)
-    except urllib.error.URLError as e:
-        raise Fail(f"Cannot open {url}: {e}")
-    if signed_out(page.geturl()):
+        return m.cmd("WebDriver:FindElement", {"using": "css selector", "value": css})["value"][ELEMENT]
+    except RuntimeError:
+        return None
+
+
+def page_url(m):
+    return m.cmd("WebDriver:GetCurrentURL")["value"]
+
+
+def wait_for(fn, timeout, step=0.5):
+    """Call fn until it returns something true, or until timeout seconds pass."""
+    end = time.time() + timeout
+    while True:
+        value = fn()
+        if value or time.time() > end:
+            return value
+        time.sleep(step)
+
+
+FORM = "#gallery-upload-image"
+# The dialog's form. The file input is outside it (form="gallery-file-detached") and uploads by
+# itself when a file is chosen. Then the title, description and Upload button show.
+FILL_JS = """
+const form = document.querySelector(arguments[1]);
+for (const [name, value] of Object.entries(arguments[0])) {
+  const e = form && form.elements[name];
+  if (!e) return 'The upload form has no field ' + name + '.';
+  e.value = value;
+  e.dispatchEvent(new Event('input', {bubbles: true}));
+  e.dispatchEvent(new Event('change', {bubbles: true}));
+}
+return null;
+"""
+HAS_JS = "return !!document.querySelector(arguments[0]);"
+SHOWN_JS = "const e = document.querySelector(arguments[0]); return !!e && e.offsetParent !== null;"
+ERRORS_JS = "return [...document.querySelectorAll('.errorlist, .errors, .error, .progress-message')].map(e => e.textContent.trim()).filter(Boolean).join(' ');"
+
+
+def upload(title, description, path, locale, m, dry_run=False, say=print, site=SITE,
+           load_timeout=60, file_timeout=90, submit_timeout=90, visible_to="public"):
+    """Open the Upload dialog in a Firefox that Marionette drives, fill it in, and submit it."""
+    url = gallery_url(locale, site)
+    m.cmd("WebDriver:Navigate", {"url": url})
+    # A Client Challenge page may come first. It loads the real page by itself.
+    opener = wait_for(lambda: find(m, "a#btn-upload") or signed_out(page_url(m)), load_timeout)
+    if signed_out(page_url(m)):
         raise Fail("The SUMO session ended. Run: uv run sumo_gallery.py login"
                    + FLAG.get(urllib.parse.urlparse(site).hostname, ""))
-    fields = form_fields(page.read().decode("utf-8", "replace"))
-    if "csrfmiddlewaretoken" not in fields:
-        raise Fail("The upload form has no CSRF token. SUMO may have changed the form.")
-    fields.update({"locale": locale, "title": title, "description": description})
+    if not opener:
+        raise Fail("The gallery page has no Upload link. SUMO may have changed the page, or you "
+                   "may not be signed in. Look at the Firefox window.")
+    m.cmd("WebDriver:ElementClick", {"id": opener})
+    if not wait_for(lambda: m.js(SHOWN_JS, "#id_file"), 15):
+        raise Fail("The Upload dialog did not open. SUMO may have changed the page.")
+    # Staging asks who can see the image. Production may not yet, so ask only if the form does.
+    has_choice = m.js(HAS_JS, f"{FORM} [name=knowledge_base]")
+    if has_choice:
+        problem = m.js(FILL_JS, {"knowledge_base": visible_to}, FORM)
+        if problem:
+            raise Fail(problem)
     if dry_run:
-        say(f"Dry run. Would post to {url}: title={title!r}, description={description!r}, "
-            f"file={path} ({os.path.getsize(path)} bytes)")
+        # Choosing the file uploads it at once, so a dry run stops before that step.
+        problem = m.js(FILL_JS, {"locale": locale}, FORM)
+        say(f"Dry run. The Upload dialog at {url} opened"
+            + (f" and accepted 'visible to {visible_to}'" if has_choice else " (it has no visibility choice)")
+            + ". "
+            f"It would upload {path} ({os.path.getsize(path)} bytes) with title={title!r} and "
+            f"description={description!r}. Nothing is uploaded.")
         return None
-    body, ctype = multipart(fields, "file", path)
-    req = urllib.request.Request(url, data=body, headers={
-        "Content-Type": ctype, "Referer": url, "Origin": site})
-    try:
-        done = opener.open(req, timeout=120)
-    except urllib.error.HTTPError as e:
-        raise Fail(f"SUMO refused the upload (HTTP {e.code}).")
-    final = done.geturl()
-    text = done.read().decode("utf-8", "replace")
-    if final.rstrip("/") == url.rstrip("/") or "errorlist" in text:
-        msgs = re.findall(r'class="errorlist[^>]*>(.*?)</ul>', text, re.S)
-        why = re.sub(r"<[^>]+>", " ", " ".join(msgs)).strip()
-        raise Fail("SUMO did not accept the image" + (f": {' '.join(why.split())}" if why else "."))
+    m.cmd("WebDriver:ElementSendKeys", {"id": find(m, "#id_file"), "text": os.path.abspath(path)})
+    if not wait_for(lambda: m.js(SHOWN_JS, f"{FORM} [name=title]"), file_timeout):
+        why = " ".join((m.js(ERRORS_JS) or "").split())
+        raise Fail("SUMO did not take the file" + (f": {why}" if why else "."))
+    problem = m.js(FILL_JS, {"locale": locale, "title": title, "description": description}, FORM)
+    if problem:
+        raise Fail(problem)
+    m.cmd("WebDriver:ElementClick", {"id": find(m, f"{FORM} input[name=upload]")})
+    final = wait_for(lambda: "/gallery/image/" in page_url(m) and page_url(m), submit_timeout)
+    if not final:
+        why = " ".join((m.js(ERRORS_JS) or "").split())
+        raise Fail("SUMO did not accept the image" + (f": {why}" if why else "."))
     return final
 
 
@@ -196,6 +199,46 @@ def login(firefox, site=SITE, profile=PROFILE, say=print):
         + FLAG.get(urllib.parse.urlparse(site).hostname, "") + " --title ... --description ... --image ...")
 
 
+@contextlib.contextmanager
+def browser(firefox, profile):
+    """Firefox on the signed-in profile, driven through Marionette. It quits at the end."""
+    if not os.path.exists(firefox):
+        raise Fail(f"Firefox not found at {firefox}. Use --firefox PATH.")
+    if not os.path.isfile(os.path.join(profile, "prefs.js")):
+        raise Fail("No SUMO session yet. Run: uv run sumo_gallery.py login"
+                   + (" --staging" if profile == STAGE_PROFILE else ""))
+    port = tb_shot.free_port()
+    prefs = {"marionette.port": port, "browser.shell.checkDefaultBrowser": False,
+             "browser.aboutwelcome.enabled": False, "datareporting.policy.dataSubmissionEnabled": False,
+             "browser.startup.homepage_override.mstone": "ignore", "app.update.auto": False}
+    with open(os.path.join(profile, "user.js"), "w", encoding="utf-8") as f:
+        f.write("".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in prefs.items()))
+    proc = subprocess.Popen([firefox, "-no-remote", "-profile", profile, "-marionette", "about:blank"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    m = None
+    try:
+        try:
+            m = tb_shot.Marionette(port)
+        except RuntimeError as e:
+            raise Fail(f"{e}. Is another Firefox using {profile}? Quit it and run again.")
+        m.cmd("WebDriver:NewSession", {"capabilities": {}})
+        m.cmd("WebDriver:SetTimeouts", {"script": 30000, "pageLoad": 60000})
+        yield m
+    finally:
+        try:
+            if m:
+                m.cmd("Marionette:Quit", {"flags": ["eForceQuit"]})
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        if m:
+            m.close()
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -209,19 +252,22 @@ def main(argv=None):
     up.add_argument("--clipboard", action="store_true", help="use the picture on the clipboard")
     up.add_argument("--locale", default="en-US")
     up.add_argument("--staging", action="store_true", help="use support.allizom.org")
+    up.add_argument("--firefox", default=FIREFOX)
+    up.add_argument("--visible-to", default="public",
+                    help="who sees the image, if the site asks: public, or a knowledge base ID")
     up.add_argument("--profile", help="Firefox profile folder (default: the one login made)")
     up.add_argument("--dry-run", action="store_true")
     a = p.parse_args(argv)
     try:
+        site, profile = target(a.staging)
         if a.cmd == "login":
-            site, profile = target(a.staging)
             login(a.firefox, site, profile)
             return 0
         with tempfile.TemporaryDirectory() as work:
             path = picture(a.image, a.clipboard, work)
-            site, profile = target(a.staging)
-            jar = read_cookies(a.profile or profile, urllib.parse.urlparse(site).hostname)
-            result = upload(a.title, a.description, path, a.locale, jar, a.dry_run, site=site)
+            with browser(a.firefox, a.profile or profile) as m:
+                result = upload(a.title, a.description, path, a.locale, m, a.dry_run, site=site,
+                                visible_to=a.visible_to)
         if result:
             print(result)
         return 0

@@ -10,6 +10,10 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
 - Never commit `.auth/` (OAuth tokens) or `screenshots/`. A test checks both are gitignored.
 - Never type Roland's credentials. `tb_shot.py login` opens the profile for him to sign in. So does
   `sumo_gallery.py login` (Firefox profile in `.auth/`, `--staging` for support.allizom.org).
+- `sumo_gallery.py` drives a real Firefox with Marionette because SUMO (production and staging)
+  answers a plain script with a JavaScript Client Challenge page. This is a stopgap. When the SUMO
+  team gives us an API key or another way past the challenge, replace Marionette with plain HTTP
+  requests (the first version did this and is in git history, commit 648a364).
 - File dialogs (`--file-dialogs`) refuse in an admin user or one with iCloud Drive. Run them in
   a separate empty standard user.
 - Traps measured in sumo-linter #39, #40, #55, #56:
@@ -30,4 +34,4 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
   - `uv run python test_md_to_feature.py` (23)
   - `uv run python test_tb_screen.py` (25)
   - `uv run python test_kb_post.py` (20)
-  - `uv run python test_sumo_gallery.py` (17)
+  - `uv run python test_sumo_gallery.py` (18)
