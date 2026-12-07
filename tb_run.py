@@ -646,15 +646,13 @@ if (el.doCommand) el.doCommand(); else el.click();
 
 # A picture of `crop` of the main window, with a square outline over `box`.
 SHOT_JS = """
-const [crop, box, color, width, resolve] = arguments;
+const [crop, frame, color, width, resolve] = arguments;
 let mark = null;
-if (box) {
-  const gap = 4;
+if (frame) {
   mark = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
   mark.style.cssText = `position: fixed; z-index: 2147483647; pointer-events: none;
     box-sizing: border-box; border: ${width}px solid ${color}; border-radius: 0;
-    left: ${box.x - gap - width}px; top: ${box.y - gap - width}px;
-    width: ${box.width + 2 * (gap + width)}px; height: ${box.height + 2 * (gap + width)}px;`;
+    left: ${frame.x}px; top: ${frame.y}px; width: ${frame.width}px; height: ${frame.height}px;`;
   document.documentElement.appendChild(mark);
 }
 const done = (v) => { if (mark) mark.remove(); resolve(v); };
@@ -669,6 +667,22 @@ window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
   }, (e) => done('error ' + e));
 }));
 """
+
+
+OUTLINE_GAP = 2  # pixels between the element and its outline
+
+
+def frame_around(box, crop, line=tb_shot.OUTLINE_PX, gap=OUTLINE_GAP):
+    """The outer box of the red outline of `box`, in the window: `line` pixels wide, with
+    `gap` pixels of space inside. Next to the edge of the picture the gap gets smaller, so
+    that the outline is not cut off there (the Address Book icon is at the edge of the
+    window). It is cut off only if the element touches the edge."""
+    room = min(box["x"] - crop["x"], box["y"] - crop["y"],
+               crop["x"] + crop["width"] - box["x"] - box["width"],
+               crop["y"] + crop["height"] - box["y"] - box["height"]) - line
+    g = max(0, min(gap, room))
+    return {"x": box["x"] - g - line, "y": box["y"] - g - line,
+            "width": box["width"] + 2 * (g + line), "height": box["height"] + 2 * (g + line)}
 
 
 def crop_start(box_start, box_size, pane_start, pane_size, window, size):
@@ -753,23 +767,23 @@ class Runner:
 
     def shot(self, path, crop, box):
         popup = self.tb.m.js(POPUP_JS)
+        frame = frame_around(box, crop) if box else None
         size = None
         if popup:
-            size = self.screen_shot(path, crop, box, popup)
+            size = self.screen_shot(path, crop, frame, popup)
         if size is None:
-            data = self.tb.m.js_async(SHOT_JS, crop, box, tb_shot.OUTLINE_COLOR, tb_shot.OUTLINE_PX)
+            data = self.tb.m.js_async(SHOT_JS, crop, frame, tb_shot.OUTLINE_COLOR, tb_shot.OUTLINE_PX)
             size = tb_shot.save_png(data, path)
         self.say(f"  {os.path.relpath(path, self.out)}  {size[0]}x{size[1]}")
 
-    def screen_shot(self, path, crop, box, popup):
+    def screen_shot(self, path, crop, frame, popup):
         """The picture with a popup menu in it, from the screen. Returns its size, or None
         if the screen capture does not work here, or if another program is in front. Then the picture is a snapshot of the
         window without the menu, and it is on the list of pictures to make by hand."""
         outline = None
-        if box:
-            gap, line = 4, tb_shot.OUTLINE_PX
-            outline = {"x": box["x"] - crop["x"] - gap - line, "y": box["y"] - crop["y"] - gap - line,
-                       "width": box["width"] + 2 * (gap + line), "height": box["height"] + 2 * (gap + line)}
+        if frame:
+            outline = {"x": frame["x"] - crop["x"], "y": frame["y"] - crop["y"],
+                       "width": frame["width"], "height": frame["height"]}
         rect = (popup["x"] + crop["x"], popup["y"] + crop["y"], crop["width"], crop["height"])
         try:
             tb_screen.require_capture()

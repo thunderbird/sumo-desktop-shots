@@ -456,6 +456,28 @@ class KeyTests(unittest.TestCase):
         for spec in ("Cmd+A", "Cmd+C", "Ctrl+V", "Ctrl+Z", "Enter", "Escape", "F5"):
             self.assertFalse(tb_run.moves_around(spec), spec)
 
+    def test_the_frame_has_a_gap_and_a_line_around_the_box(self):
+        box = {"x": 300, "y": 300, "width": 100, "height": 40}
+        crop = {"x": 0, "y": 0, "width": 620, "height": 620}
+        self.assertEqual(tb_run.frame_around(box, crop), {"x": 292, "y": 292, "width": 116, "height": 56})
+
+    def test_next_to_the_edge_the_gap_gets_smaller_so_the_frame_is_not_cut_off(self):
+        # The Address Book icon is 7 px from the left edge of the window (#12).
+        crop = {"x": 0, "y": 0, "width": 620, "height": 620}
+        frame = tb_run.frame_around({"x": 7, "y": 50, "width": 30, "height": 30}, crop)
+        self.assertEqual((frame["x"], frame["width"]), (0, 44))
+        self.assertGreaterEqual(frame["x"], 0)
+        # The same at the right edge and at the bottom.
+        frame = tb_run.frame_around({"x": 583, "y": 584, "width": 30, "height": 30}, crop)
+        self.assertLessEqual(frame["x"] + frame["width"], 620)
+        self.assertLessEqual(frame["y"] + frame["height"], 620)
+
+    def test_an_element_that_touches_the_edge_is_cut_off_there_and_nowhere_else(self):
+        crop = {"x": 0, "y": 0, "width": 620, "height": 620}
+        frame = tb_run.frame_around({"x": 0, "y": 100, "width": 30, "height": 30}, crop)
+        self.assertEqual(frame["x"], -6)  # the gap is 0, and the line is outside the picture
+        self.assertEqual(frame["y"], 94)
+
     def test_a_crop_stays_inside_the_window(self):
         box = {"x": 1200, "y": 700, "width": 60, "height": 30}
         crop = tb_run.crop_around(box, (1280, 800))
@@ -496,7 +518,7 @@ class PopupShotTests(unittest.TestCase):
         return runner, tb.m, d, said
 
     CROP = {"x": 400, "y": 0, "width": 620, "height": 620}
-    BOX = {"x": 1100, "y": 100, "width": 200, "height": 40}
+    BOX = {"x": 700, "y": 100, "width": 200, "height": 40}
     POPUP = {"x": 0, "y": 31, "scale": 2}
 
     def with_screen_shot(self, replacement):
@@ -523,8 +545,8 @@ class PopupShotTests(unittest.TestCase):
         rect, scale, outline, color, line = calls[0]
         self.assertEqual(rect, (400, 31, 620, 620))  # the window's place on the screen, plus the crop
         self.assertEqual(scale, 2)
-        # The box is at x 1100, and the crop starts at 400: 700 px in, less the 4 px gap and 6 px line.
-        self.assertEqual(outline, {"x": 690, "y": 90, "width": 220, "height": 60})
+        # The box is at x 700, and the crop starts at 400: 300 px in, less the 2 px gap and 6 px line.
+        self.assertEqual(outline, {"x": 292, "y": 92, "width": 216, "height": 56})
         self.assertEqual((color, line), (tb_run.tb_shot.OUTLINE_COLOR, tb_run.tb_shot.OUTLINE_PX))
 
     def test_a_shot_with_no_element_has_no_frame(self):
