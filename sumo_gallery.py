@@ -135,6 +135,8 @@ for (const [name, value] of Object.entries(arguments[0])) {
 }
 return null;
 """
+LINKS_JS = """return [...document.querySelectorAll('a[href*="/gallery/image/"]')].map(
+  a => [a.href, (a.querySelector('img')?.alt || a.title || a.textContent).trim()]);"""
 HAS_JS = "return !!document.querySelector(arguments[0]);"
 SHOWN_JS = "const e = document.querySelector(arguments[0]); return !!e && e.offsetParent !== null;"
 ERRORS_JS = "return [...document.querySelectorAll('.errorlist, .errors, .error, .progress-message')].map(e => e.textContent.trim()).filter(Boolean).join(' ');"
@@ -178,8 +180,12 @@ def upload(title, description, path, locale, m, dry_run=False, say=print, site=S
     problem = m.js(FILL_JS, {"locale": locale, "title": title, "description": description}, FORM)
     if problem:
         raise Fail(problem)
+    before = {href for href, _ in m.js(LINKS_JS) or []}
     m.cmd("WebDriver:ElementClick", {"id": find(m, f"{FORM} input[name=upload]")})
-    final = wait_for(lambda: "/gallery/image/" in page_url(m) and page_url(m), submit_timeout)
+    # SUMO goes back to the gallery list, not to the new image. Find the new image by its title.
+    final = wait_for(lambda: "/gallery/image/" in page_url(m) and page_url(m) or next(
+        (href for href, label in m.js(LINKS_JS) or [] if href not in before and label == title), None),
+        submit_timeout)
     if not final:
         why = " ".join((m.js(ERRORS_JS) or "").split())
         raise Fail("SUMO did not accept the image" + (f": {why}" if why else "."))

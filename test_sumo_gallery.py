@@ -46,14 +46,17 @@ class FakeFirefox:
             self.file_sent = True
         elif name == "WebDriver:ElementClick" and params["id"].endswith("[name=upload]"):
             self.clicked_upload = True
-            if self.mode != "refused":
-                self.url = "https://x/en-US/gallery/image/7"
+            self.clicked_upload = True
         return {"value": None}
 
     def js(self, script, *args):
         if script is g.SHOWN_JS:
             return (
                 "title" not in args[0] or self.file_sent)
+        if script is g.LINKS_JS:
+            old = [["https://x/en-US/gallery/image/1", "Title"]]
+            new = [["https://x/en-US/gallery/image/7", "Title"]]
+            return old + (new if self.clicked_upload and self.mode != "refused" else [])
         if script is g.HAS_JS:
             return self.mode != "no-visibility"
         if script is g.FILL_JS:
@@ -140,7 +143,7 @@ class Upload(unittest.TestCase):
 
     def test_a_good_upload_returns_the_new_page(self):
         url, m, _ = self.run_upload("ok")
-        self.assertTrue(url.endswith("/en-US/gallery/image/7"))
+        self.assertEqual(url, "https://x/en-US/gallery/image/7")
         self.assertEqual(m.calls[0], ("WebDriver:Navigate", {"url": "https://x/de/gallery/images"}))
         self.assertEqual(m.fills[0], {"knowledge_base": "public"})
         self.assertEqual(m.fills[1], {"locale": "de", "title": "Title", "description": "Text"})
@@ -160,7 +163,7 @@ class Upload(unittest.TestCase):
 
     def test_a_form_without_the_visibility_choice_still_uploads(self):
         url, m, _ = self.run_upload("no-visibility")
-        self.assertTrue(url.endswith("/en-US/gallery/image/7"))
+        self.assertEqual(url, "https://x/en-US/gallery/image/7")
         self.assertEqual(m.fills, [{"locale": "de", "title": "Title", "description": "Text"}])
 
     def test_a_refused_image_shows_the_reason(self):
