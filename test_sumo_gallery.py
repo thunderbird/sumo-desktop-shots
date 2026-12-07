@@ -51,12 +51,15 @@ class FakeFirefox:
 
     def js(self, script, *args):
         if script is g.SHOWN_JS:
-            return (
-                "title" not in args[0] or self.file_sent)
+            return True
+        if script is g.UPLOADED_JS:
+            return self.file_sent
         if script is g.LINKS_JS:
             old = [["https://x/en-US/gallery/image/1", "Title"]]
             new = [["https://x/en-US/gallery/image/7", "Title"]]
             return old + (new if self.clicked_upload and self.mode != "refused" else [])
+        if script is g.READY_JS:
+            return True
         if script is g.HAS_JS:
             return self.mode != "no-visibility"
         if script is g.FILL_JS:
@@ -180,6 +183,21 @@ class Upload(unittest.TestCase):
         with self.assertRaises(g.Fail) as e:
             self.run_upload("no-link")
         self.assertIn("no Upload link", str(e.exception))
+
+
+class Markup(unittest.TestCase):
+    def test_the_markup_names_the_image_by_its_title(self):
+        self.assertEqual(g.markup("tb-161"), "[[Image:tb-161]]")
+
+    def test_the_markup_goes_to_the_clipboard_on_macos(self):
+        calls = []
+        done = unittest.mock.Mock(returncode=0)
+        run = lambda cmd, input: calls.append((cmd, input)) or done  # noqa: E731
+        self.assertTrue(g.copy_to_clipboard("[[Image:a]]", "darwin", run))
+        self.assertEqual(calls, [(["pbcopy"], b"[[Image:a]]")])
+
+    def test_the_clipboard_is_left_alone_off_macos(self):
+        self.assertFalse(g.copy_to_clipboard("x", "linux", run=None))
 
 
 class Browser(unittest.TestCase):

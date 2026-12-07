@@ -12,14 +12,15 @@
     uv run sumo_gallery.py login [--staging] [--firefox PATH]
     uv run sumo_gallery.py upload --title TITLE --description TEXT
                           (--image URL-OR-FILE | --clipboard)
-                          [--locale en-US] [--visible-to public] [--staging] [--firefox PATH] [--dry-run]
+                          [--locale en-US] [--visible-to public] [--no-clipboard] [--staging] [--firefox PATH] [--dry-run]
 
 `login` opens Firefox with its own profile in .auth/sumo-firefox (gitignored). You sign in to SUMO
 there yourself. The script never types or stores a password. Close Firefox when you are done.
 `upload` starts Firefox on that profile and drives it with Marionette (a plain script cannot pass
 SUMO's Client Challenge page). This is a stopgap: when the SUMO team gives us an API key or
 another way past the challenge, use plain HTTP requests instead (see git commit 648a364). It opens the upload form, fills in the title and the description,
-attaches the picture, and submits. It prints the address of the new gallery page. Firefox opens a
+attaches the picture, and submits. It prints the address of the new gallery page, and copies
+the SUMO markup for the image, [[Image:TITLE]], to the clipboard (macOS). Firefox opens a
 window while it works. Quit any other Firefox that uses the same profile first.
 
 --staging uses https://support.allizom.org and its own profile, .auth/sumo-firefox-stage. Run
@@ -137,8 +138,13 @@ return null;
 """
 LINKS_JS = """return [...document.querySelectorAll('a[href*="/gallery/image/"]')].map(
   a => [a.href, (a.querySelector('img')?.alt || a.title || a.textContent).trim()]);"""
+# The file input has no box of its own (a label stands in for it), and the title shows before the
+# file is chosen. So the dialog is open when #gallery-upload-modal shows, and the file is in when
+# the form's data-file is 1 (SUMO sets it when its own upload of the file is done).
+UPLOADED_JS = "const f = document.querySelector(arguments[0]); return !!f && f.dataset.file === '1';"
+READY_JS = "return document.readyState === 'complete';"
 HAS_JS = "return !!document.querySelector(arguments[0]);"
-SHOWN_JS = "const e = document.querySelector(arguments[0]); return !!e && e.offsetParent !== null;"
+SHOWN_JS = "const e = document.querySelector(arguments[0]); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';"
 ERRORS_JS = "return [...document.querySelectorAll('.errorlist, .errors, .error, .progress-message')].map(e => e.textContent.trim()).filter(Boolean).join(' ');"
 
 
@@ -155,8 +161,13 @@ def upload(title, description, path, locale, m, dry_run=False, say=print, site=S
     if not opener:
         raise Fail("The gallery page has no Upload link. SUMO may have changed the page, or you "
                    "may not be signed in. Look at the Firefox window.")
-    m.cmd("WebDriver:ElementClick", {"id": opener})
-    if not wait_for(lambda: m.js(SHOWN_JS, "#id_file"), 15):
+    # A click before the page's scripts are ready does nothing, so wait, and click again if needed.
+    wait_for(lambda: m.js(READY_JS), load_timeout)
+    for _ in range(3):
+        m.cmd("WebDriver:ElementClick", {"id": find(m, "a#btn-upload")})
+        if wait_for(lambda: m.js(SHOWN_JS, "#gallery-upload-modal"), 8):
+            break
+    else:
         raise Fail("The Upload dialog did not open. SUMO may have changed the page.")
     # Staging asks who can see the image. Production may not yet, so ask only if the form does.
     has_choice = m.js(HAS_JS, f"{FORM} [name=knowledge_base]")
@@ -174,7 +185,7 @@ def upload(title, description, path, locale, m, dry_run=False, say=print, site=S
             f"description={description!r}. Nothing is uploaded.")
         return None
     m.cmd("WebDriver:ElementSendKeys", {"id": find(m, "#id_file"), "text": os.path.abspath(path)})
-    if not wait_for(lambda: m.js(SHOWN_JS, f"{FORM} [name=title]"), file_timeout):
+    if not wait_for(lambda: m.js(UPLOADED_JS, FORM), file_timeout):
         why = " ".join((m.js(ERRORS_JS) or "").split())
         raise Fail("SUMO did not take the file" + (f": {why}" if why else "."))
     problem = m.js(FILL_JS, {"locale": locale, "title": title, "description": description}, FORM)
@@ -193,6 +204,18 @@ def upload(title, description, path, locale, m, dry_run=False, say=print, site=S
 
 
 FLAG = {"support.mozilla.org": "", "support.allizom.org": " --staging"}
+
+
+def markup(title):
+    """The SUMO markup that shows the image in an article."""
+    return f"[[Image:{title}]]"
+
+
+def copy_to_clipboard(text, platform=sys.platform, run=subprocess.run):
+    """Put text on the clipboard (macOS only for now). Return True if it worked."""
+    if platform != "darwin":
+        return False
+    return run(["pbcopy"], input=text.encode("utf-8")).returncode == 0
 
 
 def login(firefox, site=SITE, profile=PROFILE, say=print):
@@ -262,6 +285,8 @@ def main(argv=None):
     up.add_argument("--visible-to", default="public",
                     help="who sees the image, if the site asks: public, or a knowledge base ID")
     up.add_argument("--profile", help="Firefox profile folder (default: the one login made)")
+    up.add_argument("--no-clipboard", action="store_true",
+                    help="do not copy the SUMO markup [[Image:TITLE]] to the clipboard")
     up.add_argument("--dry-run", action="store_true")
     a = p.parse_args(argv)
     try:
@@ -276,6 +301,13 @@ def main(argv=None):
                                 visible_to=a.visible_to)
         if result:
             print(result)
+            text = markup(a.title)
+            if a.no_clipboard:
+                print(f"SUMO markup: {text}")
+            elif copy_to_clipboard(text):
+                print(f"Copied to the clipboard: {text}")
+            else:
+                print(f"SUMO markup (the clipboard works on macOS only for now): {text}")
         return 0
     except Fail as e:
         print(f"Error: {e}", file=sys.stderr)
