@@ -843,6 +843,18 @@ class DumpDiff(unittest.TestCase):
         changes = sorted((r["pane"], r["change"]) for r in self.rows(old, new))
         self.assertEqual(changes, [("a", "moved"), ("b", "added")])
 
+    def test_the_committed_dumps_are_dumps(self):
+        folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dumps")
+        names = [n for n in os.listdir(folder) if n.endswith(".json")]
+        self.assertTrue(names)
+        for name in names:
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                d = json.load(f)
+            self.assertTrue(name.startswith(d["version"]), name)
+            self.assertTrue(name.endswith(f"-{d['locale']}.json"), name)
+            self.assertIn("navigation", d["panes"])
+            self.assertNotIn("/Users/", json.dumps(d), name)
+
     def test_a_temporary_profile_path_is_not_a_difference(self):
         e = entry("input:text", "", "path", value="/private/var/x/T/tb-shot-ab_12/ImapMail")
         self.assertEqual(tb_shot.clean_entry(e)["state"]["value"], "<temp>/ImapMail")

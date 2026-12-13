@@ -1,0 +1,4735 @@
+{
+ "version": "162.0",
+ "locale": "en-US",
+ "panes": {
+  "settings/paneGeneral": {
+   "label": "General",
+   "entries": [
+    {
+     "kind": "text",
+     "id": null,
+     "text": "General",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Thunderbird Start Page",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "mailnewsStartPageEnabled",
+     "text": "Show the Start Page when Thunderbird opens",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:url",
+     "id": "mailnewsStartPageUrl",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "https://live.thunderbird.net/%APP%/start?locale=%LOCALE%&version=%VERSION%&channel=%CHANNEL%&os=%OS%&buildid=%APPBUILDID%"
+     }
+    },
+    {
+     "kind": "button",
+     "id": "browseForStartPageUrl",
+     "text": "Restore default",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Default Search Engine",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "defaultWebSearch",
+     "text": "",
+     "state": {
+      "value": "Google"
+     },
+     "options": [
+      "Google",
+      "Bing",
+      "DuckDuckGo",
+      "Wikipedia (en)"
+     ]
+    },
+    {
+     "kind": "button",
+     "id": "addSearchEngine",
+     "text": "Add…",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "removeSearchEngine",
+     "text": "Remove",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "System settings",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "alwaysCheckDefault",
+     "text": "Always check to see if Thunderbird is the default email app when opened",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "button",
+     "id": "checkDefaultButton",
+     "text": "Edit defaults…",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "searchIntegration",
+     "text": "Allow Spotlight to search messages",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Scrolling",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "useAutoScroll",
+     "text": "Enable auto-scrolling",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "useSmoothScrolling",
+     "text": "Use smooth scrolling",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Language & Fonts",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Display language",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Choose the language used for menus, buttons, and notifications.",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "primaryMessengerLocale",
+     "text": "",
+     "state": {
+      "value": "English (US)"
+     },
+     "options": [
+      "English (US)",
+      "Search for more languages…"
+     ]
+    },
+    {
+     "kind": "button",
+     "id": "manageMessengerLanguagesButton",
+     "text": "Manage languages…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Fonts",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "defaultFont",
+     "text": "",
+     "state": {
+      "value": "Lucida Grande"
+     },
+     "options": [
+      "Default (Lucida Grande)",
+      "Academy Engraved LET",
+      "Al Bayan",
+      "Al Nile",
+      "Al Tarikh",
+      "American Typewriter",
+      "Andale Mono",
+      "Apple Braille",
+      "Apple Chancery",
+      "Apple Color Emoji",
+      "Apple SD Gothic Neo",
+      "Apple Symbols",
+      "AppleGothic",
+      "AppleMyungjo",
+      "Arial",
+      "Arial Black",
+      "Arial Hebrew",
+      "Arial Hebrew Scholar",
+      "Arial Narrow",
+      "Arial Rounded MT Bold",
+      "Arial Unicode MS",
+      "Athelas",
+      "Atkinson Hyperlegible",
+      "Avenir",
+      "Avenir Next",
+      "Avenir Next Condensed",
+      "Ayuthaya",
+      "Baghdad",
+      "Bangla MN",
+      "Bangla Sangam MN",
+      "Baskerville",
+      "Beirut",
+      "Big Caslon",
+      "Bodoni 72",
+      "Bodoni 72 Oldstyle",
+      "Bodoni 72 Smallcaps",
+      "Bodoni Ornaments",
+      "Bradley Hand",
+      "Brush Script MT",
+      "Canela Text",
+      "Chalkboard",
+      "Chalkboard SE",
+      "Chalkduster",
+      "Charter",
+      "Cochin",
+      "Comic Sans MS",
+      "Copperplate",
+      "Corsiva Hebrew",
+      "Courier",
+      "Courier New",
+      "Damascus",
+      "DecoType Naskh",
+      "Devanagari MT",
+      "Devanagari Sangam MN",
+      "Didot",
+      "DIN Alternate",
+      "DIN Condensed",
+      "Diwan Kufi",
+      "Diwan Thuluth",
+      "Euphemia UCAS",
+      "Farah",
+      "Farisi",
+      "Fira Code",
+      "Futura",
+      "Galvji",
+      "GB18030 Bitmap",
+      "Geeza Pro",
+      "Geneva",
+      "Georgia",
+      "Gill Sans",
+      "Grafista",
+      "Grantha Sangam MN",
+      "Gujarati MT",
+      "Gujarati Sangam MN",
+      "Gurmukhi MN",
+      "Gurmukhi MT",
+      "Gurmukhi Sangam MN",
+      "Heiti SC",
+      "Heiti TC",
+      "Helvetica",
+      "Helvetica Neue",
+      "Herculanum",
+      "Hiragino Kaku Gothic Pro",
+      "Hiragino Kaku Gothic ProN",
+      "Hiragino Kaku Gothic Std",
+      "Hiragino Kaku Gothic StdN",
+      "Hiragino Maru Gothic Pro",
+      "Hiragino Maru Gothic ProN",
+      "Hiragino Mincho Pro",
+      "Hiragino Mincho ProN",
+      "Hiragino Sans",
+      "Hiragino Sans GB",
+      "Hoefler Text",
+      "Impact",
+      "InaiMathi",
+      "Iowan Old Style",
+      "ITF Devanagari",
+      "ITF Devanagari Marathi",
+      "Kailasa",
+      "Kannada MN",
+      "Kannada Sangam MN",
+      "Kefa III",
+      "Khmer MN",
+      "Khmer Sangam MN",
+      "Kohinoor Bangla",
+      "Kohinoor Devanagari",
+      "Kohinoor Gujarati",
+      "Kohinoor Telugu",
+      "Kokonor",
+      "Krungthep",
+      "KufiStandardGK",
+      "Lao MN",
+      "Lao Sangam MN",
+      "Lucida Grande",
+      "Luminari",
+      "Malayalam MN",
+      "Malayalam Sangam MN",
+      "Marion",
+      "Marker Felt",
+      "Menlo",
+      "Microsoft Sans Serif",
+      "Mishafi",
+      "Mishafi Gold",
+      "Monaco",
+      "Mshtakan",
+      "Mukta Mahee",
+      "Muna",
+      "Myanmar MN",
+      "Myanmar Sangam MN",
+      "Nadeem",
+      "New Peninim MT",
+      "Noteworthy",
+      "Noto Color Emoji",
+      "Noto Nastaliq Urdu",
+      "Noto Sans Adlam",
+      "Noto Sans Armenian",
+      "Noto Sans Avestan",
+      "Noto Sans Bamum",
+      "Noto Sans Bassa Vah",
+      "Noto Sans Batak",
+      "Noto Sans Bhaiksuki",
+      "Noto Sans Brahmi",
+      "Noto Sans Buginese",
+      "Noto Sans Buhid",
+      "Noto Sans Carian",
+      "Noto Sans Caucasian Albanian",
+      "Noto Sans Chakma",
+      "Noto Sans Cham",
+      "Noto Sans Coptic",
+      "Noto Sans Cuneiform",
+      "Noto Sans Cypriot",
+      "Noto Sans Duployan",
+      "Noto Sans Egyptian Hieroglyphs",
+      "Noto Sans Elbasan",
+      "Noto Sans Glagolitic",
+      "Noto Sans Gothic",
+      "Noto Sans Gunjala Gondi",
+      "Noto Sans Hanifi Rohingya",
+      "Noto Sans Hanunoo",
+      "Noto Sans Hatran",
+      "Noto Sans Imperial Aramaic",
+      "Noto Sans Inscriptional Pahlavi",
+      "Noto Sans Inscriptional Parthian",
+      "Noto Sans Javanese",
+      "Noto Sans Kaithi",
+      "Noto Sans Kannada",
+      "Noto Sans Kayah Li",
+      "Noto Sans Kharoshthi",
+      "Noto Sans Khojki",
+      "Noto Sans Khudawadi",
+      "Noto Sans Lepcha",
+      "Noto Sans Limbu",
+      "Noto Sans Linear A",
+      "Noto Sans Linear B",
+      "Noto Sans Lisu",
+      "Noto Sans Lycian",
+      "Noto Sans Lydian",
+      "Noto Sans Mahajani",
+      "Noto Sans Mandaic",
+      "Noto Sans Manichaean",
+      "Noto Sans Marchen",
+      "Noto Sans Masaram Gondi",
+      "Noto Sans Meetei Mayek",
+      "Noto Sans Mende Kikakui",
+      "Noto Sans Meroitic",
+      "Noto Sans Miao",
+      "Noto Sans Modi",
+      "Noto Sans Mongolian",
+      "Noto Sans Mro",
+      "Noto Sans Multani",
+      "Noto Sans Myanmar",
+      "Noto Sans Nabataean",
+      "Noto Sans New Tai Lue",
+      "Noto Sans Newa",
+      "Noto Sans NKo",
+      "Noto Sans Ol Chiki",
+      "Noto Sans Old Hungarian",
+      "Noto Sans Old Italic",
+      "Noto Sans Old North Arabian",
+      "Noto Sans Old Permic",
+      "Noto Sans Old Persian",
+      "Noto Sans Old South Arabian",
+      "Noto Sans Old Turkic",
+      "Noto Sans Oriya",
+      "Noto Sans Osage",
+      "Noto Sans Osmanya",
+      "Noto Sans Pahawh Hmong",
+      "Noto Sans Palmyrene",
+      "Noto Sans Pau Cin Hau",
+      "Noto Sans PhagsPa",
+      "Noto Sans Phoenician",
+      "Noto Sans Psalter Pahlavi",
+      "Noto Sans Rejang",
+      "Noto Sans Samaritan",
+      "Noto Sans Saurashtra",
+      "Noto Sans Sharada",
+      "Noto Sans Siddham",
+      "Noto Sans Sora Sompeng",
+      "Noto Sans Sundanese",
+      "Noto Sans Syloti Nagri",
+      "Noto Sans Syriac",
+      "Noto Sans Tagalog",
+      "Noto Sans Tagbanwa",
+      "Noto Sans Tai Le",
+      "Noto Sans Tai Tham",
+      "Noto Sans Tai Viet",
+      "Noto Sans Takri",
+      "Noto Sans Thaana",
+      "Noto Sans Tifinagh",
+      "Noto Sans Tirhuta",
+      "Noto Sans Ugaritic",
+      "Noto Sans Vai",
+      "Noto Sans Wancho",
+      "Noto Sans Warang Citi",
+      "Noto Sans Yi",
+      "Noto Sans Zawgyi",
+      "Noto Serif Ahom",
+      "Noto Serif Balinese",
+      "Noto Serif Myanmar",
+      "Noto Serif Yezidi",
+      "Optima",
+      "Oriya MN",
+      "Oriya Sangam MN",
+      "Palatino",
+      "Papyrus",
+      "Party LET",
+      "Phosphate",
+      "PingFang HK",
+      "PingFang MO",
+      "PingFang SC",
+      "PingFang TC",
+      "Plantagenet Cherokee",
+      "Proxima Nova",
+      "PT Mono",
+      "PT Sans",
+      "PT Sans Caption",
+      "PT Sans Narrow",
+      "PT Serif",
+      "PT Serif Caption",
+      "Publico Text",
+      "Raanana",
+      "Roboto",
+      "Rockwell",
+      "Sana",
+      "Sathu",
+      "Savoye LET",
+      "Seravek",
+      "Shree Devanagari 714",
+      "SignPainter",
+      "Silom",
+      "Sinhala MN",
+      "Sinhala Sangam MN",
+      "Skia",
+      "Snell Roundhand",
+      "Songti SC",
+      "Songti TC",
+      "STIX Two Math",
+      "STIX Two Text",
+      "STSong",
+      "Sukhumvit Set",
+      "Superclarendon",
+      "Symbol",
+      "Tahoma",
+      "Tamil MN",
+      "Tamil Sangam MN",
+      "Telugu MN",
+      "Telugu Sangam MN",
+      "Thonburi",
+      "Times",
+      "Times New Roman",
+      "Trattatello",
+      "Trebuchet MS",
+      "Verdana",
+      "Waseem",
+      "Webdings",
+      "Wingdings",
+      "Wingdings 2",
+      "Wingdings 3",
+      "Zapf Dingbats",
+      "Zapfino"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "defaultFontSize",
+     "text": "",
+     "state": {
+      "value": "15"
+     },
+     "options": [
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "20",
+      "22",
+      "24",
+      "26",
+      "28",
+      "30",
+      "32",
+      "34",
+      "36",
+      "40",
+      "44",
+      "48",
+      "56",
+      "64",
+      "72"
+     ]
+    },
+    {
+     "kind": "button",
+     "id": "advancedFonts",
+     "text": "Customize fonts…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Email notifications",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "When a new message arrives:",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "App badges and notifications",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "dockOptions",
+     "text": "App icon options…",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "newMailNotificationAlert",
+     "text": "Show an alert for new emails",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "customizeMailAlert",
+     "text": "Customize alerts…",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "newMailNotification",
+     "text": "Play the following sound file:",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "playSound",
+     "text": "Play",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "soundUrlLocation",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "browseForSound",
+     "text": "Select audio…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Files & attachments",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Select what files are saved and where they are saved on your computer.",
+     "state": {}
+    },
+    {
+     "kind": "input:search",
+     "id": "filter",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": null,
+     "text": "Content type",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": null,
+     "text": "Action",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "action-menu-0",
+     "text": "",
+     "state": {
+      "value": "Preview in Thunderbird"
+     },
+     "options": [
+      "Preview in Thunderbird",
+      "Always ask",
+      "Save File",
+      "Use Preview (default)",
+      "Use other…",
+      "Delete Action"
+     ]
+    },
+    {
+     "kind": "radio",
+     "id": "saveTo",
+     "text": "Save files to",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "downloadFolder",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Desktop"
+     }
+    },
+    {
+     "kind": "button",
+     "id": "chooseFolder",
+     "text": "Choose…",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "alwaysAsk",
+     "text": "Always ask me where to save files",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Tags",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Use tags to categorize and prioritize messages.",
+     "state": {}
+    },
+    {
+     "kind": "richlistbox",
+     "id": "tagList",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "newTagButton",
+     "text": "New…",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "editTagButton",
+     "text": "Edit…",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "removeTagButton",
+     "text": "Delete",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Reading & viewing",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "alwaysUnderlineLinks",
+     "text": "Underline text links in messages",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "viewAttachmentsInline",
+     "text": "Show attachments inside the message body",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "automaticallyMarkAsRead",
+     "text": "Automatically mark messages as read",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "mark_read_immediately",
+     "text": "Immediately when opened",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "markAsReadAfterDelay",
+     "text": "After viewing for",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "markAsReadDelay",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "5"
+     }
+    },
+    {
+     "kind": "label",
+     "id": "secondsLabel",
+     "text": "seconds",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "newTab",
+     "text": "A new tab",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "newWindow",
+     "text": "A new message window",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "existingWindow",
+     "text": "An existing message window",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "closeMsgOnMoveOrDelete",
+     "text": "Close message window/tab on move or delete",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Plain text messages",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "displayGlyph",
+     "text": "Display emoticons as graphics",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Quoted text formatting",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "mailQuotedStyle",
+     "text": "",
+     "state": {
+      "value": "Regular"
+     },
+     "options": [
+      "Regular",
+      "Bold",
+      "Italic",
+      "Bold italic"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "mailQuotedSize",
+     "text": "",
+     "state": {
+      "value": "Regular"
+     },
+     "options": [
+      "Regular",
+      "Bigger",
+      "Smaller"
+     ]
+    },
+    {
+     "kind": "label",
+     "id": null,
+     "text": "Color:",
+     "state": {}
+    },
+    {
+     "kind": "input:color",
+     "id": "citationmenu",
+     "text": "",
+     "state": {
+      "value": "#007cff"
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Message list",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Preferred address display format:",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "displayFull",
+     "text": "Full name and email address",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "displayEmail",
+     "text": "Email only",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "displayName",
+     "text": "Name only",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "showCondensedAddresses",
+     "text": "Only show display name for contacts saved in the address book",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Determine how Thunderbird handles return receipts",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "showReturnReceipts",
+     "text": "Return Receipts…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Message appearance",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "darkReader",
+     "text": "Use dark mode for message text",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Applies a dark background to all incoming messages, even if the sender formatted them in light colors.",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "darkReaderToggle",
+     "text": "Show dark message mode toggle",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Lets you quickly switch an email back to light mode while reading, without changing your main settings.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Folder settings",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Recent folders",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Controls how recently used folders appear when moving messages.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Sort order:",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "recentSortOrder",
+     "text": "",
+     "state": {
+      "value": "Most recent"
+     },
+     "options": [
+      "Most recent",
+      "Alphabetical"
+     ]
+    },
+    {
+     "kind": "label",
+     "id": "maxRecent",
+     "text": "Maximum number of recent folders:",
+     "state": {}
+    },
+    {
+     "kind": "input:number",
+     "id": "maxRecentNumber",
+     "text": "",
+     "state": {
+      "value": "10"
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Updates",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Thunderbird Updates",
+     "state": {}
+    },
+    {
+     "kind": "label",
+     "id": "version",
+     "text": "Version 162.0 (64-bit)",
+     "state": {}
+    },
+    {
+     "kind": "label",
+     "id": "releasenotes",
+     "text": "Release notes",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "showUpdateHistory",
+     "text": "Show history",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Updates disabled by your system administrator",
+     "state": {}
+    },
+    {
+     "kind": "description",
+     "id": "updateAllowDescription",
+     "text": "Update settings",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "autoDesktop",
+     "text": "Automatically install updates (recommended)",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Keeps Thunderbird secure with the latest security fixes.",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "manualDesktop",
+     "text": "Check for updates, but ask before installing",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Network and storage",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Connection",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Control how Thunderbird connects to the internet.",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "catProxiesButton",
+     "text": "Connection options…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Offline mode",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Offline settings",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "offlineSettingsButton",
+     "text": "Offline…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Temporary storage",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "clearCacheButton",
+     "text": "Clear temporary files",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "clearCacheOnShutdown",
+     "text": "Clear temporary files when Thunderbird closes",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "allowSmartSize",
+     "text": "Manually set storage limits for temporary files",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "cacheSize",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "250"
+     }
+    },
+    {
+     "kind": "label",
+     "id": "useCacheAfter",
+     "text": "MB of space for temporary files",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "offlineCompactFolder",
+     "text": "Remove data from folders when they have already been deleted to free up storage",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "offlineCompactFolderMin",
+     "text": "",
+     "state": {
+      "value": "500"
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "offlineCompactFolderAutomatically",
+     "text": "Ask before cleaning up folders",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Search & performance",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "enableGloda",
+     "text": "Turn on search across all email accounts",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "glodaFacetShowAsList",
+     "text": "Show search results as a plain list",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "storeTypeMenulist",
+     "text": "",
+     "state": {
+      "value": "Single file per folder (mbox)"
+     },
+     "options": [
+      "Single file per folder (mbox)",
+      "File per message (maildir)"
+     ]
+    },
+    {
+     "kind": "checkbox",
+     "id": "allowHWAccel",
+     "text": "Use graphics acceleration for smoother scrolling and performance",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "configEditor",
+     "text": "Advanced settings",
+     "state": {}
+    }
+   ]
+  },
+  "settings/paneAppearance": {
+   "label": "Appearance",
+   "entries": [
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Appearance",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Accent Color",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "accentColor",
+     "text": "",
+     "state": {
+      "value": "Follow operating system"
+     },
+     "options": [
+      "Follow operating system",
+      "Thunderbird blue",
+      "Purple",
+      "Orange",
+      "Pink",
+      "Ink",
+      "Teal"
+     ]
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Window Layout",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "drawInTitlebar",
+     "text": "Hide title bar",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Removes the top bar showing the window name to save screen space",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "autoHideTabbar",
+     "text": "Hide the tab bar when only a single tab is open",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Automatically hides tabs until you open a second tab.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Message List",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "appearanceStyleCards",
+     "text": "Card view",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "appearanceStyleTable",
+     "text": "Table view",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Card view options",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "cardStyle2Rows",
+     "text": "2 rows",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "cardStyle3Rows",
+     "text": "3 rows",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Sorting and threading",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Select default sorting and threading options for new folders",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "defaultFlagUnthreaded",
+     "text": "Unthreaded",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "defaultFlagThreaded",
+     "text": "Threaded",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "defaultFlagGrouped",
+     "text": "Grouped by Sort",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Sort messages by:",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "defaultSortType",
+     "text": "",
+     "state": {
+      "value": "Date"
+     },
+     "options": [
+      "Date",
+      "Subject",
+      "From",
+      "ID",
+      "Thread",
+      "Priority",
+      "Status",
+      "Size",
+      "Star",
+      "Read",
+      "Recipient",
+      "Location",
+      "Tags",
+      "Spam Status",
+      "Attachments",
+      "Account",
+      "Order Received",
+      "Correspondents"
+     ]
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Default sort order",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "defaultSortOrderAscending",
+     "text": "Newest messages at the bottom",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "defaultSortOrderDescending",
+     "text": "Newest messages at the top",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Apply these view settings to:",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "applyAll",
+     "text": "All folders and subfolders",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "applyChoose",
+     "text": "Select folders",
+     "state": {}
+    }
+   ]
+  },
+  "settings/paneCompose": {
+   "label": "Composition",
+   "entries": [
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Writing emails",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "forwardMessageMode",
+     "text": "",
+     "state": {
+      "value": "Inside the message (inline)"
+     },
+     "options": [
+      "Inside the message (inline)",
+      "As Attachment"
+     ]
+    },
+    {
+     "kind": "checkbox",
+     "id": "addExtension",
+     "text": "Add file type to attached messages",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "autoSave",
+     "text": "Automatically save a draft every",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "autoSaveInterval",
+     "text": "",
+     "state": {
+      "value": "5"
+     }
+    },
+    {
+     "kind": "label",
+     "id": "autoSaveEnd",
+     "text": "minutes",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "mailWarnOnSendAccelKey",
+     "text": "Confirm when using keyboard shortcut to send message",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "addLinkPreviews",
+     "text": "Add link previews when pasting URLs",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Spelling",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "spellCheckBeforeSend",
+     "text": "Check spelling before sending",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "inlineSpellCheck",
+     "text": "Check spelling while typing",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "input:checkbox",
+     "id": null,
+     "text": "",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "English (United States)",
+     "state": {}
+    },
+    {
+     "kind": "label",
+     "id": "downloadDictionaries",
+     "text": "Download more dictionaries",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Message formatting",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "FontSelect",
+     "text": "",
+     "state": {
+      "value": "Variable Width"
+     },
+     "options": [
+      "Variable Width",
+      "Fixed Width",
+      "Helvetica, Arial",
+      "Times",
+      "Courier",
+      "Academy Engraved LET",
+      "Al Bayan",
+      "Al Nile",
+      "Al Tarikh",
+      "American Typewriter",
+      "Andale Mono",
+      "Apple Braille",
+      "Apple Chancery",
+      "Apple Color Emoji",
+      "Apple SD Gothic Neo",
+      "Apple Symbols",
+      "AppleGothic",
+      "AppleMyungjo",
+      "Arial",
+      "Arial Black",
+      "Arial Hebrew",
+      "Arial Hebrew Scholar",
+      "Arial Narrow",
+      "Arial Rounded MT Bold",
+      "Arial Unicode MS",
+      "Athelas",
+      "Atkinson Hyperlegible",
+      "Avenir",
+      "Avenir Next",
+      "Avenir Next Condensed",
+      "Ayuthaya",
+      "Baghdad",
+      "Bangla MN",
+      "Bangla Sangam MN",
+      "Baskerville",
+      "Beirut",
+      "Big Caslon",
+      "Bodoni 72",
+      "Bodoni 72 Oldstyle",
+      "Bodoni 72 Smallcaps",
+      "Bodoni Ornaments",
+      "Bradley Hand",
+      "Brush Script MT",
+      "Canela Text",
+      "Chalkboard",
+      "Chalkboard SE",
+      "Chalkduster",
+      "Charter",
+      "Cochin",
+      "Comic Sans MS",
+      "Copperplate",
+      "Corsiva Hebrew",
+      "Courier",
+      "Courier New",
+      "Damascus",
+      "DecoType Naskh",
+      "Devanagari MT",
+      "Devanagari Sangam MN",
+      "Didot",
+      "DIN Alternate",
+      "DIN Condensed",
+      "Diwan Kufi",
+      "Diwan Thuluth",
+      "Euphemia UCAS",
+      "Farah",
+      "Farisi",
+      "Fira Code",
+      "Futura",
+      "Galvji",
+      "GB18030 Bitmap",
+      "Geeza Pro",
+      "Geneva",
+      "Georgia",
+      "Gill Sans",
+      "Grafista",
+      "Grantha Sangam MN",
+      "Gujarati MT",
+      "Gujarati Sangam MN",
+      "Gurmukhi MN",
+      "Gurmukhi MT",
+      "Gurmukhi Sangam MN",
+      "Heiti SC",
+      "Heiti TC",
+      "Helvetica",
+      "Helvetica Neue",
+      "Herculanum",
+      "Hiragino Kaku Gothic Pro",
+      "Hiragino Kaku Gothic ProN",
+      "Hiragino Kaku Gothic Std",
+      "Hiragino Kaku Gothic StdN",
+      "Hiragino Maru Gothic Pro",
+      "Hiragino Maru Gothic ProN",
+      "Hiragino Mincho Pro",
+      "Hiragino Mincho ProN",
+      "Hiragino Sans",
+      "Hiragino Sans GB",
+      "Hoefler Text",
+      "Impact",
+      "InaiMathi",
+      "Iowan Old Style",
+      "ITF Devanagari",
+      "ITF Devanagari Marathi",
+      "Kailasa",
+      "Kannada MN",
+      "Kannada Sangam MN",
+      "Kefa III",
+      "Khmer MN",
+      "Khmer Sangam MN",
+      "Kohinoor Bangla",
+      "Kohinoor Devanagari",
+      "Kohinoor Gujarati",
+      "Kohinoor Telugu",
+      "Kokonor",
+      "Krungthep",
+      "KufiStandardGK",
+      "Lao MN",
+      "Lao Sangam MN",
+      "Lucida Grande",
+      "Luminari",
+      "Malayalam MN",
+      "Malayalam Sangam MN",
+      "Marion",
+      "Marker Felt",
+      "Menlo",
+      "Microsoft Sans Serif",
+      "Mishafi",
+      "Mishafi Gold",
+      "Monaco",
+      "Mshtakan",
+      "Mukta Mahee",
+      "Muna",
+      "Myanmar MN",
+      "Myanmar Sangam MN",
+      "Nadeem",
+      "New Peninim MT",
+      "Noteworthy",
+      "Noto Color Emoji",
+      "Noto Nastaliq Urdu",
+      "Noto Sans Adlam",
+      "Noto Sans Armenian",
+      "Noto Sans Avestan",
+      "Noto Sans Bamum",
+      "Noto Sans Bassa Vah",
+      "Noto Sans Batak",
+      "Noto Sans Bhaiksuki",
+      "Noto Sans Brahmi",
+      "Noto Sans Buginese",
+      "Noto Sans Buhid",
+      "Noto Sans Carian",
+      "Noto Sans Caucasian Albanian",
+      "Noto Sans Chakma",
+      "Noto Sans Cham",
+      "Noto Sans Coptic",
+      "Noto Sans Cuneiform",
+      "Noto Sans Cypriot",
+      "Noto Sans Duployan",
+      "Noto Sans Egyptian Hieroglyphs",
+      "Noto Sans Elbasan",
+      "Noto Sans Glagolitic",
+      "Noto Sans Gothic",
+      "Noto Sans Gunjala Gondi",
+      "Noto Sans Hanifi Rohingya",
+      "Noto Sans Hanunoo",
+      "Noto Sans Hatran",
+      "Noto Sans Imperial Aramaic",
+      "Noto Sans Inscriptional Pahlavi",
+      "Noto Sans Inscriptional Parthian",
+      "Noto Sans Javanese",
+      "Noto Sans Kaithi",
+      "Noto Sans Kannada",
+      "Noto Sans Kayah Li",
+      "Noto Sans Kharoshthi",
+      "Noto Sans Khojki",
+      "Noto Sans Khudawadi",
+      "Noto Sans Lepcha",
+      "Noto Sans Limbu",
+      "Noto Sans Linear A",
+      "Noto Sans Linear B",
+      "Noto Sans Lisu",
+      "Noto Sans Lycian",
+      "Noto Sans Lydian",
+      "Noto Sans Mahajani",
+      "Noto Sans Mandaic",
+      "Noto Sans Manichaean",
+      "Noto Sans Marchen",
+      "Noto Sans Masaram Gondi",
+      "Noto Sans Meetei Mayek",
+      "Noto Sans Mende Kikakui",
+      "Noto Sans Meroitic",
+      "Noto Sans Miao",
+      "Noto Sans Modi",
+      "Noto Sans Mongolian",
+      "Noto Sans Mro",
+      "Noto Sans Multani",
+      "Noto Sans Myanmar",
+      "Noto Sans Nabataean",
+      "Noto Sans New Tai Lue",
+      "Noto Sans Newa",
+      "Noto Sans NKo",
+      "Noto Sans Ol Chiki",
+      "Noto Sans Old Hungarian",
+      "Noto Sans Old Italic",
+      "Noto Sans Old North Arabian",
+      "Noto Sans Old Permic",
+      "Noto Sans Old Persian",
+      "Noto Sans Old South Arabian",
+      "Noto Sans Old Turkic",
+      "Noto Sans Oriya",
+      "Noto Sans Osage",
+      "Noto Sans Osmanya",
+      "Noto Sans Pahawh Hmong",
+      "Noto Sans Palmyrene",
+      "Noto Sans Pau Cin Hau",
+      "Noto Sans PhagsPa",
+      "Noto Sans Phoenician",
+      "Noto Sans Psalter Pahlavi",
+      "Noto Sans Rejang",
+      "Noto Sans Samaritan",
+      "Noto Sans Saurashtra",
+      "Noto Sans Sharada",
+      "Noto Sans Siddham",
+      "Noto Sans Sora Sompeng",
+      "Noto Sans Sundanese",
+      "Noto Sans Syloti Nagri",
+      "Noto Sans Syriac",
+      "Noto Sans Tagalog",
+      "Noto Sans Tagbanwa",
+      "Noto Sans Tai Le",
+      "Noto Sans Tai Tham",
+      "Noto Sans Tai Viet",
+      "Noto Sans Takri",
+      "Noto Sans Thaana",
+      "Noto Sans Tifinagh",
+      "Noto Sans Tirhuta",
+      "Noto Sans Ugaritic",
+      "Noto Sans Vai",
+      "Noto Sans Wancho",
+      "Noto Sans Warang Citi",
+      "Noto Sans Yi",
+      "Noto Sans Zawgyi",
+      "Noto Serif Ahom",
+      "Noto Serif Balinese",
+      "Noto Serif Myanmar",
+      "Noto Serif Yezidi",
+      "Optima",
+      "Oriya MN",
+      "Oriya Sangam MN",
+      "Palatino",
+      "Papyrus",
+      "Party LET",
+      "Phosphate",
+      "PingFang HK",
+      "PingFang MO",
+      "PingFang SC",
+      "PingFang TC",
+      "Plantagenet Cherokee",
+      "Proxima Nova",
+      "PT Mono",
+      "PT Sans",
+      "PT Sans Caption",
+      "PT Sans Narrow",
+      "PT Serif",
+      "PT Serif Caption",
+      "Publico Text",
+      "Raanana",
+      "Roboto",
+      "Rockwell",
+      "Sana",
+      "Sathu",
+      "Savoye LET",
+      "Seravek",
+      "Shree Devanagari 714",
+      "SignPainter",
+      "Silom",
+      "Sinhala MN",
+      "Sinhala Sangam MN",
+      "Skia",
+      "Snell Roundhand",
+      "Songti SC",
+      "Songti TC",
+      "STIX Two Math",
+      "STIX Two Text",
+      "STSong",
+      "Sukhumvit Set",
+      "Superclarendon",
+      "Symbol",
+      "Tahoma",
+      "Tamil MN",
+      "Tamil Sangam MN",
+      "Telugu MN",
+      "Telugu Sangam MN",
+      "Thonburi",
+      "Times",
+      "Times New Roman",
+      "Trattatello",
+      "Trebuchet MS",
+      "Verdana",
+      "Waseem",
+      "Webdings",
+      "Wingdings",
+      "Wingdings 2",
+      "Wingdings 3",
+      "Zapf Dingbats",
+      "Zapfino"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "fontSizeSelect",
+     "text": "",
+     "state": {
+      "value": "Medium"
+     },
+     "options": [
+      "Tiny",
+      "Small",
+      "Medium",
+      "Large",
+      "Extra Large",
+      "Huge"
+     ]
+    },
+    {
+     "kind": "checkbox",
+     "id": "useReaderDefaults",
+     "text": "Ignore sender fonts and colors",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "input:color",
+     "id": "textColorButton",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "#000000"
+     }
+    },
+    {
+     "kind": "input:color",
+     "id": "backgroundColorButton",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "#ffffff"
+     }
+    },
+    {
+     "kind": "button",
+     "id": null,
+     "text": "Restore Defaults",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "defaultToParagraph",
+     "text": "Pressing Enter starts a new paragraph with extra spacing",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Sending format",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": null,
+     "text": "Automatic (recommended)",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "description",
+     "id": "composeSendAutomaticDescription",
+     "text": "Send formatted text if you add styles (like bold or links), or plain text if you don’t.",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": null,
+     "text": "Both rich text (HTML) and plain text",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "description",
+     "id": "composeSendBothDescription",
+     "text": "Always sends both versions so the recipient’s email app can choose which one to display.",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": null,
+     "text": "Rich text (HTML) only",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "description",
+     "id": "composeSendHTMLDescription",
+     "text": "Keeps custom fonts, colors, and images, but some older email apps may not display it properly.",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": null,
+     "text": "Plain text only",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "description",
+     "id": "composeSendPlainDescription",
+     "text": "Removes all formatting, colors, and images. Best for simple text emails that work everywhere.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Address autocomplete",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "When typing a recipient’s name or email, look for matches in:",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "addressingAutocomplete",
+     "text": "Company or network directory",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "autocompleteLDAP",
+     "text": "Directory server",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "directoriesList",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "None"
+     },
+     "options": [
+      "None"
+     ]
+    },
+    {
+     "kind": "button",
+     "id": "editButton",
+     "text": "Manage directories…",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "emailCollectionOutgoing",
+     "text": "Automatically save outgoing email addresses to:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "localDirectoriesList",
+     "text": "",
+     "state": {
+      "value": "Collected Addresses"
+     },
+     "options": [
+      "Personal Address Book",
+      "Collected Addresses"
+     ]
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Where new contacts are saved when created manually or added from emails.",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "defaultAddDirectoryList",
+     "text": "",
+     "state": {
+      "value": "Personal Address Book"
+     },
+     "options": [
+      "Personal Address Book",
+      "Collected Addresses"
+     ]
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Where new contacts are saved from emails.",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "defaultStartupDirList",
+     "text": "",
+     "state": {
+      "value": "All Address Books"
+     },
+     "options": [
+      "Last used directory",
+      "All Address Books",
+      "Personal Address Book",
+      "Collected Addresses"
+     ]
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Attachments",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "attachment_reminder_label",
+     "text": "Check for missing attachments",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "attachment_reminder_button",
+     "text": "Edit keywords…",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "enableThreshold",
+     "text": "Offer to share files by link when they exceed:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "cloudFileThreshold",
+     "text": "",
+     "state": {
+      "value": "5"
+     }
+    },
+    {
+     "kind": "richlistbox",
+     "id": "cloudFileView",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "removeCloudFileAccount",
+     "text": "Remove",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Add a new Filelink storage service",
+     "state": {}
+    }
+   ]
+  },
+  "settings/panePrivacy": {
+   "label": "Privacy & Security",
+   "entries": [
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Privacy",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Email content",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "acceptRemoteContent",
+     "text": "Allow remote content (images and styles)",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "button",
+     "id": "remoteContentExceptions",
+     "text": "Exceptions…",
+     "state": {}
+    },
+    {
+     "kind": "a",
+     "id": "acceptRemoteContentInfo",
+     "text": "How remote content affects privacy",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Web content",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "keepHistory",
+     "text": "Remember websites and links I’ve visited",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "acceptCookies",
+     "text": "Accept cookies from sites",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "cookieExceptions",
+     "text": "Exceptions…",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "acceptThirdPartyMenu",
+     "text": "",
+     "state": {
+      "value": "Always"
+     },
+     "options": [
+      "Always",
+      "From visited sites only",
+      "Never"
+     ]
+    },
+    {
+     "kind": "button",
+     "id": "showCookiesButton",
+     "text": "Show Cookies…",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "globalPrivacyControlCheckbox",
+     "text": "Ask websites not to sell or share personal data",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "a",
+     "id": "globalPrivacyControlLearnMoreLink",
+     "text": "Learn more",
+     "state": {}
+    },
+    {
+     "kind": "a",
+     "id": "doNotTrackRemoval",
+     "text": "We no longer support the “Do Not Track” signal",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Passwords",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Thunderbird can save passwords for registered accounts.",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "showPasswords",
+     "text": "View Saved Passwords…",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "osReauthCheckbox",
+     "text": "Require device sign in to fill and manage passwords",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "A Primary Password protects all passwords and is entered once per session.",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "useMasterPassword",
+     "text": "Use Primary Password",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "button",
+     "id": "changeMasterPassword",
+     "text": "Change Primary Password…",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Spam",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "These settings apply to all accounts. Individual account options can be changed in Account Settings.",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "manualMark",
+     "text": "When messages are marked as spam:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "manualMarkMode0",
+     "text": "Move to the Spam folder",
+     "state": {
+      "checked": true,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "manualMarkMode1",
+     "text": "Delete immediately",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Mark messages as read",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "manualMarkAsJunkMarksRead",
+     "text": "When marked manually",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "markAsReadOnSpam",
+     "text": "When detected automatically by Thunderbird",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "enableJunkLogging",
+     "text": "Keep a log of automatic spam detection",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "button",
+     "id": "openJunkLogButton",
+     "text": "Show log",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": null,
+     "text": "Reset Training Data",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Data collected to improve Thunderbird",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Thunderbird is built by a global community. Sharing anonymous performance data helps us fix bugs faster and make the app faster for everyone.",
+     "state": {}
+    },
+    {
+     "kind": "label",
+     "id": "dataCollectionPrivacyNotice",
+     "text": "Read our privacy policy",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "submitHealthReportBox",
+     "text": "Share anonymous performance data with Mozilla",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "label",
+     "id": "FHRLearnMore",
+     "text": "Learn more",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "(Includes basic technical info like your operating system, memory usage, and feature activity. Thunderbird never collects email content, contacts, or personal messages.)",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "automaticallySubmitCrashesBox",
+     "text": "Send anonymous crash reports to Mozilla",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "label",
+     "id": "crashReporterLearnMore",
+     "text": "Learn more",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Security",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Scam detection",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Thunderbird checks messages for phishing links and common signs of email scams.",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "enablePhishingDetector",
+     "text": "Warn when reading an email that looks like a scam",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Antivirus",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Allows antivirus software to check incoming messages individually before they are saved to your computer.",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "enableAntiVirusQuarantine",
+     "text": "Allow antivirus software to isolate infected incoming emails",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Security certificates",
+     "state": {}
+    },
+    {
+     "kind": "description",
+     "id": "CertSelectionDesc",
+     "text": "When a server asks for a certificate to verify your identity:",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "certSelectionAuto",
+     "text": "Choose a certificate automatically",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "certSelectionAsk",
+     "text": "Ask every time",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "enableOCSP",
+     "text": "Check certificate validation servers (OCSP) to confirm certificates are still correct.",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "manageCertificatesButton",
+     "text": "Manage Certificates…",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "viewSecurityDevicesButton",
+     "text": "Security Devices…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Email end-to-end encryption",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Encrypted emails can only be read by you and your recipients. Set up email accounts and identities for end-to-end encryption in the",
+     "state": {}
+    },
+    {
+     "kind": "a",
+     "id": null,
+     "text": "Account settings",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": ".",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Automatic use of encryption",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Thunderbird can turn encryption on if valid accepted keys or certificates are available for all recipients of a message.",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "emailE2eeAutoEnable",
+     "text": "Automatically turn on encryption when possible",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "emailE2eeAutoDisable",
+     "text": "Automatically turn off encryption when recipients change and encryption is no longer possible",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "emailE2eeAutoDisableNotify",
+     "text": "Show a notification whenever encryption is turned off automatically",
+     "state": {
+      "checked": true,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Note: You can also manually turn encryption on or off while writing a message. Replying to an encrypted messages always turns on encryption.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "OpenPGP Keyservers",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "A keyserver receives and then serves existing public keys to users. It allows you to publish your public key and find and refresh keys of others.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Use the following keyservers:",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "keyServerAdd",
+     "text": "Add…",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "keyServerReset",
+     "text": "Reset Server List",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Secure DNS (DNS over HTTPS)",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Secure DNS (DNS over HTTPS)",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Secure DNS encrypts the lookup requests Thunderbird sends to find websites, keeping your browsing activity private from any network monitoring.",
+     "state": {}
+    },
+    {
+     "kind": "a",
+     "id": "dohLearnMore",
+     "text": "Learn more",
+     "state": {}
+    },
+    {
+     "kind": "legend",
+     "id": "dohGroupMessage",
+     "text": "Enable DNS over HTTPS using:",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "dohDefaultRadio",
+     "text": "Automatic protection (Recommended)",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "dohDefaultArrow",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Thunderbird automatically encrypts address lookups when available. Switches back to standard network lookups if there’s a connection issue or if a VPN/managed network requires it.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Use secure DNS in regions where it’s available",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Use your default DNS resolver if there is a problem with the secure DNS provider",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Use a local provider, if possible",
+     "state": {}
+    },
+    {
+     "kind": "a",
+     "id": "default-desc-3-learn-more",
+     "text": "Learn more",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Turn off when VPN, parental control, or enterprise policies are active",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Turn off when a network tells Thunderbird it shouldn’t use secure DNS",
+     "state": {}
+    },
+    {
+     "kind": "a",
+     "id": "default-desc-5-learn-more",
+     "text": "Learn more",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "dohEnabledRadio",
+     "text": "Increased protection",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "button",
+     "id": "dohEnabledArrow",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Always uses chosen provider. Uses standard connection only if secure provider fails.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Use the provider you select",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Only use your default DNS resolver if there is a problem with secure DNS",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Choose provider:",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "dohEnabledResolverChoices",
+     "text": "",
+     "state": {
+      "value": ""
+     },
+     "options": []
+    },
+    {
+     "kind": "radio",
+     "id": "dohStrictRadio",
+     "text": "Maximum protection",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "button",
+     "id": "dohStrictArrow",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Strictly requires encrypted DNS. Websites will not load if secure connection fails.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Only use the provider you select",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Always warn if secure DNS isn’t available",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "If secure DNS is not available sites will not load or function properly",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Choose provider:",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "dohStrictResolverChoices",
+     "text": "",
+     "state": {
+      "value": ""
+     },
+     "options": []
+    },
+    {
+     "kind": "radio",
+     "id": "dohOffRadio",
+     "text": "Off",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Uses standard internet provider or network to look up web addresses",
+     "state": {}
+    }
+   ]
+  },
+  "settings/paneChat": {
+   "label": "Chat",
+   "entries": [
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Chat",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Status",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "messengerStartupAction",
+     "text": "",
+     "state": {
+      "value": "Connect my chat accounts automatically"
+     },
+     "options": [
+      "Keep my Chat Accounts offline",
+      "Connect my chat accounts automatically"
+     ]
+    },
+    {
+     "kind": "checkbox",
+     "id": "reportIdle",
+     "text": "Let my contacts know that I am Idle after",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "timeBeforeAway",
+     "text": "",
+     "state": {
+      "value": "5"
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "minutes of inactivity",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "autoAway",
+     "text": "and set my status to Away with this status message:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "defaultIdleAwayMessage",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Notifications",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "sendTyping",
+     "text": "Send typing notifications in conversations",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "When messages directed at you arrive:",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "desktopChatNotifications",
+     "text": "Show a notification:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "chatNotificationInfo",
+     "text": "",
+     "state": {
+      "value": "with sender’s name and message preview"
+     },
+     "options": [
+      "with sender’s name and message preview",
+      "with sender’s name only",
+      "without any info"
+     ]
+    },
+    {
+     "kind": "checkbox",
+     "id": "getAttention",
+     "text": "Animate dock icon",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "chatNotification",
+     "text": "Play a sound",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "playChatSound",
+     "text": "Play",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "chatSoundSystemSound",
+     "text": "Default system sound for new mail",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "chatSoundCustom",
+     "text": "Use the following sound file",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "chatSoundUrlLocation",
+     "text": "",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "browseForChatSound",
+     "text": "Browse…",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Styling",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "messagestyle-themename",
+     "text": "",
+     "state": {
+      "value": "Thunderbird"
+     },
+     "options": [
+      "Thunderbird",
+      "Bubbles",
+      "Dark",
+      "Paper Sheets",
+      "Simple"
+     ]
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Preview:",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "themevariant",
+     "text": "",
+     "state": {
+      "value": "Light"
+     },
+     "options": [
+      "Light",
+      "Dark"
+     ]
+    }
+   ]
+  },
+  "settings/paneQrExport": {
+   "label": "Export for Mobile",
+   "entries": [
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Export to Thunderbird mobile",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Transfer your email accounts from this computer to Thunderbird on your phone using a QR code.",
+     "state": {}
+    },
+    {
+     "kind": "a",
+     "id": null,
+     "text": "Get Thunderbird on Google Play",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Select accounts to export:",
+     "state": {}
+    },
+    {
+     "kind": "h4",
+     "id": "qrExportAccountsLegend",
+     "text": "Email accounts",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "qrExportSelectAll",
+     "text": "Select all",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Missing an account? Accounts that are not supported on Thunderbird for Android cannot be selected.",
+     "state": {}
+    },
+    {
+     "kind": "a",
+     "id": null,
+     "text": "Learn which account types are supported",
+     "state": {}
+    },
+    {
+     "kind": "h4",
+     "id": "qrExportSecurityLegend",
+     "text": "Passwords",
+     "state": {}
+    },
+    {
+     "kind": "input:checkbox",
+     "id": "qrExportIncludePasswords",
+     "text": "",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Include account passwords in the QR code",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Private transfer:",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Your settings and passwords move directly from this computer to your phone. Nothing is sent to or stored on Mozilla servers.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Tip:",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Keep your screen hidden from others while the QR code is displayed.",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "qrExportStart",
+     "text": "Export",
+     "state": {
+      "disabled": true
+     }
+    }
+   ]
+  },
+  "account/am-main.xhtml": {
+   "label": "Mail for dummy@example.invalid",
+   "entries": [
+    {
+     "kind": "button",
+     "id": "defaultAccount",
+     "text": "Set as Default",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "deleteAccount",
+     "text": "Delete",
+     "state": {}
+    },
+    {
+     "kind": "input:text",
+     "id": "server.prettyName",
+     "text": "",
+     "state": {
+      "value": "Mail for dummy@example.invalid"
+     }
+    },
+    {
+     "kind": "label",
+     "id": "server.color.label",
+     "text": "Color:",
+     "state": {}
+    },
+    {
+     "kind": "input:color",
+     "id": "serverColor",
+     "text": "",
+     "state": {
+      "value": "#1373d9"
+     }
+    },
+    {
+     "kind": "button",
+     "id": "resetColor",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Default Identity",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Each account has an identity, which is the information that other people see when they read your messages.",
+     "state": {}
+    },
+    {
+     "kind": "input:text",
+     "id": "identity.fullName",
+     "text": "",
+     "state": {
+      "value": "Dummy"
+     }
+    },
+    {
+     "kind": "input:email",
+     "id": "identity.email",
+     "text": "",
+     "state": {
+      "value": "dummy@example.invalid"
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "identity.replyTo",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "input:text",
+     "id": "identity.organization",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.htmlSigFormat",
+     "text": "Use HTML (e.g., <b>bold</b>)",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "textarea",
+     "id": "identity.htmlSigText",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.attachSignature",
+     "text": "Attach the signature from a file instead (text, HTML, or image):",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "identity.signature",
+     "text": "",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "identity.sigbrowsebutton",
+     "text": "Choose…",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.attachVCard",
+     "text": "Attach my vCard to messages",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "button",
+     "id": null,
+     "text": "Edit Card…",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.catchAll",
+     "text": "Reply from this identity when delivery headers match:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "identity.catchAllHint",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Outgoing Server:",
+     "state": {}
+    },
+    {
+     "kind": "menulist",
+     "id": "identity.smtpServerKey",
+     "text": "",
+     "state": {
+      "value": "Use Default Server"
+     },
+     "options": [
+      "Use Default Server"
+     ]
+    },
+    {
+     "kind": "button",
+     "id": "editSmtp",
+     "text": "Edit outgoing server…",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "identity.manageIdentitiesbutton",
+     "text": "Manage Identities…",
+     "state": {}
+    }
+   ]
+  },
+  "account/am-server.xhtml": {
+   "label": "Server Settings",
+   "entries": [
+    {
+     "kind": "input:text",
+     "id": "server.hostname",
+     "text": "",
+     "state": {
+      "value": "imap.invalid"
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "server.port",
+     "text": "",
+     "state": {
+      "value": "143"
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "server.username",
+     "text": "",
+     "state": {
+      "value": "dummy"
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Security and sign-in",
+     "state": {}
+    },
+    {
+     "kind": "select",
+     "id": "server.socketType",
+     "text": "",
+     "state": {
+      "value": "None"
+     },
+     "options": [
+      "None",
+      "STARTTLS",
+      "SSL/TLS"
+     ]
+    },
+    {
+     "kind": "select",
+     "id": "server.authMethod",
+     "text": "",
+     "state": {
+      "value": "Password, transmitted insecurely"
+     },
+     "options": [
+      "No authentication",
+      "Password, original method (insecure)",
+      "Password, transmitted insecurely",
+      "Encrypted password",
+      "Kerberos / GSSAPI",
+      "NTLM",
+      "TLS Certificate",
+      "OAuth2",
+      "Any secure method (deprecated)",
+      "Any method (insecure)"
+     ]
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Message checking",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "server.loginAtStartUp",
+     "text": "Check for new messages when Thunderbird opens",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "server.doBiff",
+     "text": "Check for new messages every",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "server.biffMinutes",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "10"
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "imap.useIdle",
+     "text": "Get new messages when they arrive on the server",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "modelMoveToTrash",
+     "text": "Move it to this folder:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "msgTrashFolderPicker",
+     "text": "",
+     "state": {
+      "value": "Choose Folder…"
+     },
+     "options": [
+      "Inbox"
+     ]
+    },
+    {
+     "kind": "radio",
+     "id": "modelMarkDeleted",
+     "text": "Mark as deleted without moving",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "modelDeleteImmediately",
+     "text": "Delete immediately",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "button",
+     "id": "server.imapAdvancedButton",
+     "text": "Advanced…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Message Storage",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "imap.cleanupInboxOnExit",
+     "text": "Permanently remove deleted messages from the Inbox on exit",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "server.emptyTrashOnExit",
+     "text": "Empty Trash on Exit",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "server.storeTypeMenulist",
+     "text": "",
+     "state": {
+      "value": "File per folder (mbox)"
+     },
+     "options": [
+      "File per folder (mbox)",
+      "File per message (maildir)"
+     ]
+    },
+    {
+     "kind": "input:text",
+     "id": "server.localPath",
+     "text": "",
+     "state": {
+      "value": "<temp>/ImapMail/imap.invalid"
+     }
+    },
+    {
+     "kind": "button",
+     "id": "browseForLocalFolder",
+     "text": "Browse…",
+     "state": {}
+    }
+   ]
+  },
+  "account/am-copies.xhtml": {
+   "label": "Copies & Folders",
+   "entries": [
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Choose where to save copies of sent messages, and set up automatic Cc/Bcc rules",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.doFcc",
+     "text": "Place a copy in:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "fcc_selectAccount",
+     "text": "Sent folder on:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "fcc_selectFolder",
+     "text": "Other folder",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "msgFccAccountPicker",
+     "text": "",
+     "state": {
+      "value": "Mail for dummy@example.invalid"
+     },
+     "options": [
+      "Mail for dummy@example.invalid"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "msgFccFolderPicker",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Mail for dummy@example.invalid"
+     },
+     "options": []
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.fccReplyFollowsParent",
+     "text": "Place replies in the folder of the message being replied to",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.doCc",
+     "text": "Cc these email addresses:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.doBcc",
+     "text": "Bcc these email addresses:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "identity.doCcList",
+     "text": "",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "identity.doBccList",
+     "text": "",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Note: Checking these boxes adds automatic Cc/Bcc rows when composing new messages.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Message archives",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.archiveEnabled",
+     "text": "Keep message archives in:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "archive_selectAccount",
+     "text": "Archives folder on:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "archive_selectFolder",
+     "text": "Other folder:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "msgArchivesAccountPicker",
+     "text": "",
+     "state": {
+      "value": "Mail for dummy@example.invalid"
+     },
+     "options": [
+      "Mail for dummy@example.invalid"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "msgArchivesFolderPicker",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Mail for dummy@example.invalid"
+     },
+     "options": []
+    },
+    {
+     "kind": "button",
+     "id": "archiveHierarchyButton",
+     "text": "Archive options…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Drafts and templates",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "draft_selectAccount",
+     "text": "Drafts folder on:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "draft_selectFolder",
+     "text": "Other folder:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "msgDraftsAccountPicker",
+     "text": "",
+     "state": {
+      "value": "Mail for dummy@example.invalid"
+     },
+     "options": [
+      "Mail for dummy@example.invalid"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "msgDraftsFolderPicker",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Mail for dummy@example.invalid"
+     },
+     "options": []
+    },
+    {
+     "kind": "radio",
+     "id": "tmpl_selectAccount",
+     "text": "Templates folder on:",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "tmpl_selectFolder",
+     "text": "Other folder:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "msgTemplatesAccountPicker",
+     "text": "",
+     "state": {
+      "value": "Mail for dummy@example.invalid"
+     },
+     "options": [
+      "Mail for dummy@example.invalid"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "msgTemplatesFolderPicker",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Mail for dummy@example.invalid"
+     },
+     "options": []
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.showSaveMsgDlg",
+     "text": "Show a confirmation when messages are saved",
+     "state": {
+      "checked": false
+     }
+    }
+   ]
+  },
+  "account/am-addressing.xhtml": {
+   "label": "Composition & Addressing",
+   "entries": [
+    {
+     "kind": "checkbox",
+     "id": "identity.composeHtml",
+     "text": "Write messages in rich text (HTML)",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.autoQuote",
+     "text": "Automatically quote the original message when replying",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "identity.replyOnTop",
+     "text": "",
+     "state": {
+      "value": "start my reply below the quote"
+     },
+     "options": [
+      "start my reply above the quote",
+      "start my reply below the quote",
+      "select the quote"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "identity.sig_bottom",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "below the quote (recommended)"
+     },
+     "options": [
+      "below the quote (recommended)",
+      "below my reply (above the quote)"
+     ]
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.sig_on_reply",
+     "text": "Include signature for replies",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.sig_on_fwd",
+     "text": "Include signature for forwards",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "button",
+     "id": "globalComposingPrefsLink",
+     "text": "Global Composing Preferences…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Address autocomplete",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": null,
+     "text": "Use global LDAP directory settings",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "directories",
+     "text": "Use a specific LDAP directory server:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "identity.directoryServer",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "None"
+     },
+     "options": [
+      "None"
+     ]
+    },
+    {
+     "kind": "button",
+     "id": "editButton",
+     "text": "Edit Directories…",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "globalAddressingPrefsLink",
+     "text": "Global Addressing Preferences…",
+     "state": {}
+    }
+   ]
+  },
+  "account/am-junk.xhtml": {
+   "label": "Manage spam",
+   "entries": [
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Detecting spam",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "server.spamLevel.visible",
+     "text": "Turn on automatic spam detection for this account",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "When turned on, Thunderbird learns from the messages you mark as spam or not spam. The more you train it, the better Thunderbird gets at detecting spam.",
+     "state": {}
+    },
+    {
+     "kind": "richlistbox",
+     "id": "whiteListAbURI",
+     "text": "Collected AddressesPersonal Address Book",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "server.useServerFilter",
+     "text": "Trust spam headers set by:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "useServerFilterList",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "SpamAssassin"
+     },
+     "options": [
+      "Bogofilter",
+      "DSPAM",
+      "POPFile",
+      "SpamAssassin",
+      "SpamPal"
+     ]
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "If enabled, Thunderbird will automatically consider messages marked by this external classifier as spam.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Storage and deletion",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "server.moveOnSpam",
+     "text": "Move new spam messages to:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "moveTargetMode0",
+     "text": "“Spam” folder on:",
+     "state": {
+      "checked": true,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "moveTargetMode1",
+     "text": "Other:",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "actionTargetAccount",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Mail for dummy@example.invalid"
+     },
+     "options": [
+      "Mail for dummy@example.invalid"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "actionTargetFolder",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Choose Folder…"
+     },
+     "options": []
+    },
+    {
+     "kind": "checkbox",
+     "id": "server.purgeSpam",
+     "text": "Automatically delete spam older than",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "server.purgeSpamInterval",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "14"
+     }
+    },
+    {
+     "kind": "button",
+     "id": "globalJunkPrefsLink",
+     "text": "Global spam settings…",
+     "state": {}
+    }
+   ]
+  },
+  "account/am-offline.xhtml": {
+   "label": "Synchronization & Storage",
+   "entries": [
+    {
+     "kind": "checkbox",
+     "id": "offline.folders",
+     "text": "Save copies of all folders and messages on this computer for offline use",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "description",
+     "id": "allFoldersOfflineNote",
+     "text": "Applies to all folders in this account.",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "selectImapFoldersButton",
+     "text": "Offline folder settings…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Download limits",
+     "state": {}
+    },
+    {
+     "kind": "description",
+     "id": "downloadLimitsDescription",
+     "text": "Choose which messages to store locally on this computer:",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "useAutosync.AllMsg",
+     "text": "Synchronize all messages locally regardless of age",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "useAutosync.ByAge",
+     "text": "Synchronize the most recent",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "autosyncValue",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "30"
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "autosyncInterval",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Days"
+     },
+     "options": [
+      "Days",
+      "Weeks",
+      "Months",
+      "Years"
+     ]
+    },
+    {
+     "kind": "checkbox",
+     "id": "autosyncNotDownload",
+     "text": "Skip downloading messages larger than:",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "input:number",
+     "id": "offline.notDownloadMin",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "50"
+     }
+    },
+    {
+     "kind": "description",
+     "id": "retention-description-imap",
+     "text": "Set rules to automatically delete old emails from both this computer and the mail server to free up space.",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "retentionPolicyButton",
+     "text": "Set deletion rules",
+     "state": {}
+    }
+   ]
+  },
+  "account/am-e2e.xhtml": {
+   "label": "End-To-End Encryption",
+   "entries": [
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Without end-to-end encryption the contents of messages are easily exposed to your email provider and to mass surveillance.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "To send encrypted or digitally signed messages, you need to configure an encryption technology, either OpenPGP or S/MIME.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Select your personal key to enable the use of OpenPGP, or your personal certificate to enable the use of S/MIME. For a personal key or certificate you own the corresponding secret key.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "OpenPGP",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Thunderbird doesn’t have a personal OpenPGP key for",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "dummy@example.invalid",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "addOpenPgpButton",
+     "text": "Add Key…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Use the OpenPGP Key Manager to view and manage public keys of your correspondents and all other keys not listed above.",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "openOpenPGPKeyManagerButton",
+     "text": "OpenPGP Key Manager",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "S/MIME",
+     "state": {}
+    },
+    {
+     "kind": "input:text",
+     "id": "identity_signing_cert_name",
+     "text": "",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "signingCertSelectButton",
+     "text": "Select…",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "signingCertTestButton",
+     "text": "Test",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "signingCertClearButton",
+     "text": "Clear",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "input:text",
+     "id": "identity_encryption_cert_name",
+     "text": "",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "encryptionCertSelectButton",
+     "text": "Select…",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "encryptionCertTestButton",
+     "text": "Test",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "encryptionCertClearButton",
+     "text": "Clear",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "openCertManagerButton",
+     "text": "Manage S/MIME Certificates",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "openDeviceManagerButton",
+     "text": "S/MIME Security Devices",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "To obtain a new personal S/MIME certificate, generate a Certificate Signing Request (CSR) and submit it to a Certificate Authority (CA).",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "generateCSRButton",
+     "text": "Generate and save a CSR file as…",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Default message encryption",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "disable_encryption",
+     "text": "Do not encrypt new messages by default",
+     "state": {
+      "checked": true,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "enable_encryption",
+     "text": "Encrypt new messages by default",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Encryption can be turned off for individual messages while writing emails.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Digitally sign unencrypted messages",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity_sign_mail",
+     "text": "Digitally sign unencrypted messages",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "description",
+     "id": "signUnencryptedDescription",
+     "text": "Proves to recipients that the message came from you and was not altered in transit. Encrypted messages are signed by default.",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Advanced encryption settings",
+     "state": {}
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity_attach_key",
+     "text": "Attach the public key for this identity when digitally signing messages",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity_autocrypt_headers",
+     "text": "Include this account’s public key in message headers (for Autocrypt compatibility)",
+     "state": {
+      "checked": true,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity_encrypt_subject",
+     "text": "Encrypt message subject line",
+     "state": {
+      "checked": true,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity_encrypt_drafts",
+     "text": "Encrypt draft messages",
+     "state": {
+      "checked": true,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Preferred encryption technology",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "technology_automatic",
+     "text": "Select automatically based on available keys or certificates",
+     "state": {
+      "checked": true,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "technology_prefer_openpgp",
+     "text": "Prefer OpenPGP",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "technology_prefer_smime",
+     "text": "Prefer S/MIME",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    }
+   ]
+  },
+  "account/am-mdn.xhtml": {
+   "label": "Return Receipts",
+   "entries": [
+    {
+     "kind": "radio",
+     "id": "identity.select_global_prefs",
+     "text": "Use my global return receipt preferences for this account",
+     "state": {
+      "checked": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "globalReceiptsLink",
+     "text": "Global Preferences…",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "identity.select_custom_prefs",
+     "text": "Customize return receipts for this account",
+     "state": {
+      "checked": false
+     }
+    },
+    {
+     "kind": "checkbox",
+     "id": "identity.request_return_receipt_on",
+     "text": "When sending messages, always request a return receipt",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "label",
+     "id": "receiptArriveLabel",
+     "text": "When a receipt arrives:",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "leave_in_inbox",
+     "text": "Leave it in my Inbox",
+     "state": {
+      "checked": true,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "move_to_sent",
+     "text": "Move it to my \"Sent\" folder",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "label",
+     "id": "receiptRequestLabel",
+     "text": "When I receive a request for a return receipt:",
+     "state": {}
+    },
+    {
+     "kind": "radio",
+     "id": "never_return",
+     "text": "Never send a return receipt",
+     "state": {
+      "checked": false,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "radio",
+     "id": "return_some",
+     "text": "Allow return receipts for some messages",
+     "state": {
+      "checked": true,
+      "disabled": true
+     }
+    },
+    {
+     "kind": "menulist",
+     "id": "server.mdn_not_in_to_cc",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Ask me"
+     },
+     "options": [
+      "Never send",
+      "Always send",
+      "Ask me"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "server.mdn_outside_domain",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Ask me"
+     },
+     "options": [
+      "Never send",
+      "Always send",
+      "Ask me"
+     ]
+    },
+    {
+     "kind": "menulist",
+     "id": "server.mdn_other",
+     "text": "",
+     "state": {
+      "disabled": true,
+      "value": "Ask me"
+     },
+     "options": [
+      "Never send",
+      "Always send",
+      "Ask me"
+     ]
+    }
+   ]
+  },
+  "account/am-smtp.xhtml": {
+   "label": "Outgoing Server",
+   "entries": [
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Outgoing Server Settings",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "When managing your identities you can use a server from this list by selecting it as the Outgoing Server, or you can use the default server from this list by selecting “Use Default Server”.",
+     "state": {}
+    },
+    {
+     "kind": "richlistbox",
+     "id": "smtpList",
+     "text": "",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "addButton",
+     "text": "Add…",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "editButton",
+     "text": "Edit…",
+     "state": {
+      "disabled": true
+     }
+    },
+    {
+     "kind": "button",
+     "id": "deleteButton",
+     "text": "Remove",
+     "state": {}
+    },
+    {
+     "kind": "button",
+     "id": "setDefaultButton",
+     "text": "Set Default",
+     "state": {}
+    },
+    {
+     "kind": "text",
+     "id": null,
+     "text": "Details of selected server:",
+     "state": {}
+    },
+    {
+     "kind": "th",
+     "id": "descriptionLabel",
+     "text": "Description:",
+     "state": {}
+    },
+    {
+     "kind": "th",
+     "id": "typeLabel",
+     "text": "Server Type:",
+     "state": {}
+    },
+    {
+     "kind": "th",
+     "id": "nameLabel",
+     "text": "Server Name:",
+     "state": {}
+    },
+    {
+     "kind": "th",
+     "id": "portLabel",
+     "text": "Port:",
+     "state": {}
+    },
+    {
+     "kind": "th",
+     "id": "userNameLabel",
+     "text": "User Name:",
+     "state": {}
+    },
+    {
+     "kind": "th",
+     "id": "authMethodLabel",
+     "text": "Authentication method:",
+     "state": {}
+    },
+    {
+     "kind": "th",
+     "id": "connectionSecurityLabel",
+     "text": "Connection Security:",
+     "state": {}
+    }
+   ]
+  },
+  "navigation": {
+   "label": "Sidebar and account tree",
+   "entries": [
+    {
+     "kind": "richlistitem",
+     "id": "category-general",
+     "text": "General",
+     "state": {}
+    },
+    {
+     "kind": "richlistitem",
+     "id": "category-appearance",
+     "text": "Appearance",
+     "state": {}
+    },
+    {
+     "kind": "richlistitem",
+     "id": "category-compose",
+     "text": "Composition",
+     "state": {}
+    },
+    {
+     "kind": "richlistitem",
+     "id": "category-privacy",
+     "text": "Privacy & Security",
+     "state": {}
+    },
+    {
+     "kind": "richlistitem",
+     "id": "category-chat",
+     "text": "Chat",
+     "state": {}
+    },
+    {
+     "kind": "richlistitem",
+     "id": "category-qrexport",
+     "text": "Export for Mobile",
+     "state": {}
+    },
+    {
+     "kind": "a",
+     "id": "accountButton",
+     "text": "Accounts",
+     "state": {}
+    },
+    {
+     "kind": "a",
+     "id": "addonsButton",
+     "text": "Add-ons and Themes",
+     "state": {}
+    },
+    {
+     "kind": "li",
+     "id": "account1/am-server.xhtml",
+     "text": "Server Settings",
+     "state": {}
+    },
+    {
+     "kind": "li",
+     "id": "account1/am-copies.xhtml",
+     "text": "Copies & Folders",
+     "state": {}
+    },
+    {
+     "kind": "li",
+     "id": "account1/am-addressing.xhtml",
+     "text": "Composition & Addressing",
+     "state": {}
+    },
+    {
+     "kind": "li",
+     "id": "account1/am-junk.xhtml",
+     "text": "Manage spam",
+     "state": {}
+    },
+    {
+     "kind": "li",
+     "id": "account1/am-offline.xhtml",
+     "text": "Synchronization & Storage",
+     "state": {}
+    },
+    {
+     "kind": "li",
+     "id": "account1/am-e2e.xhtml",
+     "text": "End-To-End Encryption",
+     "state": {}
+    },
+    {
+     "kind": "li",
+     "id": "account1/am-mdn.xhtml",
+     "text": "Return Receipts",
+     "state": {}
+    },
+    {
+     "kind": "li",
+     "id": "smtp",
+     "text": "Outgoing Server",
+     "state": {}
+    }
+   ]
+  }
+ }
+}
