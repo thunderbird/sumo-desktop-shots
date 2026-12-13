@@ -34,7 +34,7 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
     Thunderbird must be the front program, and it is put there once before the first menu opens, because a
     change of the front program closes a menu. If another program is in front, no picture is taken.
 - Tests (they run in CI and need no Thunderbird):
-  - `uv run python test_tb_shot.py` (81)
+  - `uv run python test_tb_shot.py` (83)
   - `uv run python test_walk.py` (39)
   - `uv run python test_tb_run.py` (84)
   - `uv run python test_tb_record.py` (22)

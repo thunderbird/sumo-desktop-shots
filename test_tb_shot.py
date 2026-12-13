@@ -831,6 +831,18 @@ class DumpDiff(unittest.TestCase):
         new = dump_of("2", p=[entry(text="Add\u2026"), entry(text="Add\u2026"), entry(text="Add\u2026")])
         self.assertEqual([r["change"] for r in self.rows(old, new)], ["added"])
 
+    def test_the_channel_name_is_not_a_difference(self):
+        old = dump_of("1", p=[entry(text="Thunderbird starts"), entry("menulist", "", "m", value="Thunderbird")])
+        new = dump_of("2", p=[entry(text="Thunderbird Beta starts"), entry("menulist", "", "m", value="Thunderbird Beta")])
+        self.assertEqual(self.rows(old, new), [])
+
+    def test_an_element_that_moved_to_a_new_pane_is_moved(self):
+        box = entry("checkbox", "Play sound", "playSound")
+        old = dump_of("1", a=[box, entry(text="X")])
+        new = dump_of("2", a=[entry(text="X")], b=[box])
+        changes = sorted((r["pane"], r["change"]) for r in self.rows(old, new))
+        self.assertEqual(changes, [("a", "moved"), ("b", "added")])
+
     def test_a_temporary_profile_path_is_not_a_difference(self):
         e = entry("input:text", "", "path", value="/private/var/x/T/tb-shot-ab_12/ImapMail")
         self.assertEqual(tb_shot.clean_entry(e)["state"]["value"], "<temp>/ImapMail")

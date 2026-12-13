@@ -1535,11 +1535,24 @@ def dump(tb, say=print):
     return {"version": tb.version, "locale": tb.locale(), "panes": panes}
 
 
+CHANNEL_NAME = re.compile(r"Thunderbird (Beta|Daily|Nightly|ESR)\b")
+
+
+def same_product(value):
+    """The value with the channel's product name ("Thunderbird Beta") as "Thunderbird".
+
+    Every text that names the product changes with the channel, so a Beta
+    would show a difference in every pane. Compare versions of one channel,
+    or accept this.
+    """
+    return CHANNEL_NAME.sub("Thunderbird", json.dumps(value, ensure_ascii=False, sort_keys=True))
+
+
 def entry_keys(entries):
     """A key for each entry: its element ID, or its kind and text. Equal keys get a number."""
     seen, keys = {}, []
     for e in entries:
-        base = e["id"] and f"#{e['id']}" or f"{e['kind']}:{e['text']}"
+        base = e["id"] and f"#{e['id']}" or f"{e['kind']}:{same_product(e['text'])}"
         seen[base] = seen.get(base, 0) + 1
         keys.append(base if seen[base] == 1 else f"{base} ({seen[base]})")
     return keys
@@ -1568,19 +1581,25 @@ def diff_dumps(old, new):
         if a is None or b is None:
             rows.append({"pane": pane, "change": "added" if a is None else "removed",
                          "old": a and a["label"], "new": b and b["label"], "id": None})
+            # Its entries are added or removed too: an element may have moved to or from it.
+            for e in (b or a)["entries"]:
+                if e["id"]:
+                    rows.append({"pane": pane, "change": "added" if a is None else "removed", "id": e["id"],
+                                 "old": None if a is None else entry_text(e), "new": entry_text(e) if a is None else None})
             continue
         ka, kb = entry_keys(a["entries"]), entry_keys(b["entries"])
         for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ka, kb, autojunk=False).get_opcodes():
             if tag == "equal":
                 for x, y in zip(a["entries"][i1:i2], b["entries"][j1:j2]):
-                    if x["text"] != y["text"]:  # the same element ID, other words
+                    if same_product(x["text"]) != same_product(y["text"]):  # the same element ID, other words
                         rows.append({"pane": pane, "change": "renamed", "id": x["id"],
                                      "old": entry_text(x), "new": entry_text(y)})
-                    if x.get("options") != y.get("options"):
+                    if same_product(x.get("options")) != same_product(y.get("options")):
                         rows.append({"pane": pane, "change": "options", "id": x["id"],
                                      "old": entry_text(x) + ": " + "; ".join(x.get("options") or []),
                                      "new": entry_text(y) + ": " + "; ".join(y.get("options") or [])})
-                    if x.get("state") != y.get("state") or x.get("description") != y.get("description"):
+                    if (same_product(x.get("state")) != same_product(y.get("state"))
+                            or same_product(x.get("description")) != same_product(y.get("description"))):
                         rows.append({"pane": pane, "change": "state", "id": x["id"],
                                      "old": f"{entry_text(x)} {x.get('state')}", "new": f"{entry_text(y)} {y.get('state')}"})
             elif tag == "replace" and i2 - i1 == j2 - j1:
