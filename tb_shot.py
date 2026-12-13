@@ -13,6 +13,8 @@
     uv run tb_shot.py session --app APP --out DIR
     uv run tb_shot.py login --app APP [--profile NAME]
     uv run tb_shot.py tour --app APP --out DIR [--file-dialogs]
+    uv run tb_shot.py dump --app APP --out FILE.json [--expect VERSION]
+    uv run tb_shot.py diff OLD.json NEW.json
     uv run tb_shot.py publish DIR/VERSION-LOCALE [--replace]
     uv run tb_shot.py wiki WIKI_CHECKOUT DIR/VERSION-LOCALE...
 
@@ -84,6 +86,16 @@ an administrator or has iCloud Drive: use a separate, empty, standard user
 (#56). Each file dialog needs its own Thunderbird start, because only a key
 press closes it, so the tour takes them last.
 
+`dump` (#21) saves the text of every Settings category and Account Settings
+page as JSON: every shown label and control in page order, with the part
+below the visible area, the state of each control, and the options of each
+drop-down. `diff` compares two dumps, for example 160 and 162, and prints
+Markdown for an issue comment. A change in the words (added, removed,
+renamed, moved, other options) is listed apart from a change in state
+(checked, disabled, value), because the state can depend on the computer: run
+both versions in the same macOS user. Dialogs that an ellipsis item opens
+are not dumped.
+
 `publish` puts a tour folder on GitHub as a release asset, with `gh`: one
 release per Thunderbird version (tag screenshots-VERSION) and one zip per
 locale (VERSION-LOCALE.zip). It creates the release if it is missing and adds
@@ -108,6 +120,7 @@ import base64
 import configparser
 import json
 import os
+import re
 import shutil
 import socket
 import struct
@@ -1390,6 +1403,225 @@ return doc.getElementById('accountButton').textContent.trim();
 """
 
 
+# --- Text dump and comparison of two versions (#21) -------------------------------
+
+# Every shown label and control of a pane, in page order, with the part that
+# is below the visible area too: the screenshots of a tour see only the top.
+# `pane` is a Settings category (its [data-category] sections), or null for
+# the whole Account Settings page in #contentFrame. A drop-down lists its
+# options. Elements that are not shown (display: none) are left out.
+DUMP_JS = """
+const [pane, frame] = arguments;
+let doc = document.getElementById('tabmail').currentTabInfo.browser.contentDocument;
+let roots;
+if (frame) {
+  doc = doc.getElementById('contentFrame').contentDocument;
+  roots = [doc.body];
+} else {
+  const all = [...doc.querySelectorAll('[data-category="' + pane + '"]')];
+  roots = all.filter(e => !all.some(o => o !== e && o.contains(e)));
+}
+const CONTROLS = new Set(['button', 'input', 'select', 'textarea', 'menulist', 'checkbox', 'radio', 'a', 'toolbarbutton', 'richlistbox']);
+const SKIP = new Set(['script', 'style', 'template', 'svg', 'menupopup', 'option', 'menuitem', 'tooltip', 'panel']);
+function shown(e) {
+  const win = e.ownerDocument.defaultView;
+  if (e.getClientRects().length > 0) return win.getComputedStyle(e).visibility != 'hidden';
+  return win.getComputedStyle(e).display == 'contents';
+}
+function labelOf(e) {
+  return (e.getAttribute('label') || e.getAttribute('aria-label') || e.textContent || '').replace(/\\s+/g, ' ').trim();
+}
+const out = [];
+function walk(e) {
+  const tag = e.localName;
+  if (SKIP.has(tag) || !shown(e)) return;
+  const custom = tag.includes('-') || e.hasAttribute('data-l10n-id');
+  const control = CONTROLS.has(tag) || (custom && (e.hasAttribute('label') || e.hasAttribute('checked') || e.hasAttribute('pressed')));
+  if (control) {
+    const entry = { kind: tag + (e.type && tag == 'input' ? ':' + e.type : ''), id: e.id || null, text: labelOf(e), state: {} };
+    if (e.hasAttribute('description')) entry.description = e.getAttribute('description');
+    const checkable = tag == 'checkbox' || tag == 'radio' || (tag == 'input' && (e.type == 'checkbox' || e.type == 'radio'));
+    if (checkable || e.hasAttribute('checked')) entry.state.checked = !!(e.checked || e.selected) || e.getAttribute('checked') == 'true';
+    if ('pressed' in e) entry.state.pressed = !!e.pressed;
+    if (e.disabled || e.hasAttribute('disabled')) entry.state.disabled = true;
+    if (tag == 'menulist' || tag == 'select') {
+      entry.options = [...e.querySelectorAll('menuitem, option')].map(o => (o.getAttribute('label') || o.textContent || '').trim());
+      const chosen = e.options && e.selectedIndex >= 0 ? e.options[e.selectedIndex] : null;
+      entry.state.value = ((chosen && (chosen.label || chosen.textContent)) || e.label || '').trim();
+      entry.text = '';
+      out.push(entry);
+      return;
+    }
+    if (tag == 'input' || tag == 'textarea') {
+      if (!checkable && e.value) entry.state.value = e.value;
+      entry.text = '';
+      out.push(entry);
+      return;
+    }
+    out.push(entry);
+    // The label is the entry's text: do not list it again as plain text.
+    if (entry.text) return;
+  } else if (e.id && !e.children.length && labelOf(e)) {
+    out.push({ kind: tag, id: e.id, text: labelOf(e), state: {} });
+    return;
+  }
+  for (const n of e.childNodes) {
+    if (n.nodeType == 3) {
+      const t = n.textContent.replace(/\\s+/g, ' ').trim();
+      if (t) out.push({ kind: 'text', id: null, text: t, state: {} });
+    } else if (n.nodeType == 1) {
+      walk(n);
+    }
+  }
+}
+for (const r of roots) walk(r);
+return out;
+"""
+
+# The sidebar of Settings and the tree of Account Settings: a renamed tab is a
+# change that no pane shows.
+DUMP_NAVIGATION_JS = """
+const doc = document.getElementById('tabmail').currentTabInfo.browser.contentDocument;
+const out = [];
+for (const e of doc.querySelectorAll('#categories > richlistitem, #accountButton, #addonsButton')) {
+  if (e.getClientRects().length) out.push({ kind: e.localName, id: e.id, text: e.textContent.replace(/\\s+/g, ' ').trim(), state: {} });
+}
+for (const li of doc.querySelectorAll('#accounttree li, #accounttree .add-account, #accounttree button')) {
+  if (li.getClientRects().length && !li.querySelector('li')) out.push({ kind: li.localName, id: li.id || null, text: li.textContent.replace(/\\s+/g, ' ').trim(), state: {} });
+}
+return out;
+"""
+
+# Elements whose words change in every version, so a diff does not list them.
+DIFF_IGNORED_IDS = {"version"}
+
+TEMP_PATH = re.compile(r"/[^\s\"']*tb-shot-[A-Za-z0-9_]+")
+
+
+def clean_entry(entry):
+    """The entry without this run's temporary profile path, which changes every run."""
+    def clean(v):
+        return TEMP_PATH.sub("<temp>", v) if isinstance(v, str) else v
+    return {k: ({a: clean(b) for a, b in v.items()} if k == "state" else
+                [clean(x) for x in v] if isinstance(v, list) else clean(v))
+            for k, v in entry.items()}
+
+
+def dump(tb, say=print):
+    """The text of every Settings category and Account Settings page.
+
+    Returns {"version", "locale", "panes": {key: [entry]}}. An entry is
+    {kind, id, text, state, options?}: a label (kind "text") or a control.
+    The Settings sidebar and the Account Settings tree are a pane of their own.
+    """
+    panes = {}
+    categories = tb.open_settings()
+    navigation = tb.m.js(DUMP_NAVIGATION_JS)
+    for c in categories:
+        tb.show_category(c)
+        key = f"settings/{c['pane']}"
+        panes[key] = {"label": c["label"], "entries": tb.m.js(DUMP_JS, c["pane"], False)}
+        say(f"{key}: {c['label']}: {len(panes[key]['entries'])} entries")
+    rows = tb.open_account_settings()
+    navigation += [e for e in tb.m.js(DUMP_NAVIGATION_JS) if e not in navigation]
+    for r in rows:
+        tb.show_account_row(r)
+        key = f"account/{r['page']}"
+        panes[key] = {"label": r["label"], "entries": tb.m.js(DUMP_JS, None, True)}
+        say(f"{key}: {r['label']}: {len(panes[key]['entries'])} entries")
+    panes["navigation"] = {"label": "Sidebar and account tree", "entries": navigation}
+    for p in panes.values():
+        p["entries"] = [clean_entry(e) for e in p["entries"]]
+    return {"version": tb.version, "locale": tb.locale(), "panes": panes}
+
+
+def entry_keys(entries):
+    """A key for each entry: its element ID, or its kind and text. Equal keys get a number."""
+    seen, keys = {}, []
+    for e in entries:
+        base = e["id"] and f"#{e['id']}" or f"{e['kind']}:{e['text']}"
+        seen[base] = seen.get(base, 0) + 1
+        keys.append(base if seen[base] == 1 else f"{base} ({seen[base]})")
+    return keys
+
+
+def entry_text(e):
+    text = e["text"] or (e.get("state", {}).get("value") or "")
+    return f"{e['kind']} “{text}”" if text else e["kind"]
+
+
+def diff_dumps(old, new):
+    """The differences between two dumps, as rows {pane, change, old, new, id}.
+
+    change is added, removed, renamed (same place, other words), moved (an
+    element ID in another pane), options (a drop-down with other options),
+    or state (checked, disabled or value: this can depend on the computer,
+    so it is reported apart). Panes are matched by key, then entries by
+    position inside the pane, with difflib.
+    """
+    import difflib
+    rows = []
+    for pane in sorted(set(old["panes"]) | set(new["panes"])):
+        a = old["panes"].get(pane)
+        b = new["panes"].get(pane)
+        label = (b or a)["label"]
+        if a is None or b is None:
+            rows.append({"pane": pane, "change": "added" if a is None else "removed",
+                         "old": a and a["label"], "new": b and b["label"], "id": None})
+            continue
+        ka, kb = entry_keys(a["entries"]), entry_keys(b["entries"])
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ka, kb, autojunk=False).get_opcodes():
+            if tag == "equal":
+                for x, y in zip(a["entries"][i1:i2], b["entries"][j1:j2]):
+                    if x["text"] != y["text"]:  # the same element ID, other words
+                        rows.append({"pane": pane, "change": "renamed", "id": x["id"],
+                                     "old": entry_text(x), "new": entry_text(y)})
+                    if x.get("options") != y.get("options"):
+                        rows.append({"pane": pane, "change": "options", "id": x["id"],
+                                     "old": entry_text(x) + ": " + "; ".join(x.get("options") or []),
+                                     "new": entry_text(y) + ": " + "; ".join(y.get("options") or [])})
+                    if x.get("state") != y.get("state") or x.get("description") != y.get("description"):
+                        rows.append({"pane": pane, "change": "state", "id": x["id"],
+                                     "old": f"{entry_text(x)} {x.get('state')}", "new": f"{entry_text(y)} {y.get('state')}"})
+            elif tag == "replace" and i2 - i1 == j2 - j1:
+                for x, y in zip(a["entries"][i1:i2], b["entries"][j1:j2]):
+                    rows.append({"pane": pane, "change": "renamed", "id": x["id"] or y["id"],
+                                 "old": entry_text(x), "new": entry_text(y)})
+            else:
+                for x in a["entries"][i1:i2]:
+                    rows.append({"pane": pane, "change": "removed", "id": x["id"], "old": entry_text(x), "new": None})
+                for y in b["entries"][j1:j2]:
+                    rows.append({"pane": pane, "change": "added", "id": y["id"], "old": None, "new": entry_text(y)})
+    rows = [r for r in rows if r["id"] not in DIFF_IGNORED_IDS]
+    # An element ID that left one pane and came into another has moved.
+    removed = {r["id"]: r for r in rows if r["change"] == "removed" and r["id"]}
+    for r in [r for r in rows if r["change"] == "added" and r["id"] in removed]:
+        gone = removed[r["id"]]
+        rows.remove(r)
+        gone["change"], gone["new"] = "moved", f"{r['new']} (now in {r['pane']})"
+    return rows
+
+
+def diff_markdown(old, new, rows):
+    """The differences as Markdown for an issue comment."""
+    def cell(v):
+        return (v or "").replace("|", "\\|").replace("\n", " ")
+    lines = [f"Thunderbird {old['version']} ({old['locale']}) compared with {new['version']} ({new['locale']}).", ""]
+    for title, wanted in (("Differences in the words and the controls", lambda r: r["change"] != "state"),
+                          ("Differences in state (checked, disabled, value): can depend on the computer",
+                           lambda r: r["change"] == "state")):
+        part = [r for r in rows if wanted(r)]
+        lines += [f"### {title}", ""]
+        if not part:
+            lines += ["None.", ""]
+            continue
+        lines += ["| Pane | Change | Element | In " + old["version"] + " | In " + new["version"] + " |", "|---|---|---|---|---|"]
+        for r in part:
+            lines.append(f"| {cell(r['pane'])} | {r['change']} | {cell(r['id'] or '')} | {cell(r['old'])} | {cell(r['new'])} |")
+        lines.append("")
+    return "\n".join(lines)
+
+
 # --- Publishing a tour as a GitHub release asset (#55) ----------------------------
 
 def release_tag(version):
@@ -1631,9 +1863,21 @@ def option(args, flag, default=None):
 
 def main():
     args = sys.argv[1:]
-    if not args or args[0] not in ("shot", "session", "login", "tour", "publish", "wiki"):
+    if not args or args[0] not in ("shot", "session", "login", "tour", "publish", "wiki", "dump", "diff"):
         sys.exit(__doc__)
     command = args.pop(0)
+    if command == "diff":
+        if len(args) != 2 or any(a.startswith("-") for a in args):
+            sys.exit(__doc__)
+        try:
+            with open(args[0], encoding="utf-8") as f:
+                old = json.load(f)
+            with open(args[1], encoding="utf-8") as f:
+                new = json.load(f)
+        except (OSError, ValueError) as e:
+            sys.exit(str(e))
+        print(diff_markdown(old, new, diff_dumps(old, new)))
+        return
     if command == "wiki":
         if len(args) < 2 or any(a.startswith("-") for a in args):
             sys.exit(__doc__)
@@ -1672,6 +1916,8 @@ def main():
         sys.exit(__doc__)
     if file_dialogs and command != "tour":
         sys.exit(__doc__)
+    if command == "dump" and (not app or not out or args or text):
+        sys.exit(__doc__)
     if file_dialogs and file_dialog_refusal():
         sys.exit(file_dialog_refusal())
     items = {}
@@ -1703,6 +1949,13 @@ def main():
         if command == "shot":
             where, size = tb.shot(text, out)
             print(f"{out}: {size[0]}×{size[1]}, {where}")
+        elif command == "dump":
+            result = dump(tb)
+            os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+            with open(out, "w", encoding="utf-8") as f:
+                json.dump(result, f, ensure_ascii=False, indent=1)
+                f.write("\n")
+            print(f"{out}: Thunderbird {result['version']} {result['locale']}, {len(result['panes'])} panes")
         elif command == "tour":
             folder, steps = tour(tb, out, items=items, file_dialogs=file_dialogs, restart=restart,
                                  capture=lambda wid, path: screencapture(wid, path))

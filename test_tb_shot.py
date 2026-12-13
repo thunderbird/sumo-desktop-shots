@@ -759,5 +759,91 @@ class Wiki(unittest.TestCase):
             tb_shot.write_wiki(wiki, [out], say=lambda line: None)
 
 
+def entry(kind="text", text="", id=None, **state):
+    e = {"kind": kind, "id": id, "text": text, "state": state}
+    return e
+
+
+def dump_of(version, **panes):
+    return {"version": version, "locale": "en-US",
+            "panes": {k: {"label": k, "entries": v} for k, v in panes.items()}}
+
+
+class DumpDiff(unittest.TestCase):
+    def rows(self, old, new):
+        return tb_shot.diff_dumps(old, new)
+
+    def test_equal_dumps_have_no_differences(self):
+        d = dump_of("1", p=[entry(text="A"), entry("checkbox", "B", "b", checked=True)])
+        self.assertEqual(self.rows(d, d), [])
+
+    def test_same_id_with_other_words_is_renamed(self):
+        old = dump_of("1", p=[entry("a", "Account Settings", "accountButton")])
+        new = dump_of("2", p=[entry("a", "Accounts", "accountButton")])
+        (row,) = self.rows(old, new)
+        self.assertEqual((row["change"], row["id"]), ("renamed", "accountButton"))
+        self.assertIn("Account Settings", row["old"])
+        self.assertIn("Accounts", row["new"])
+
+    def test_text_in_the_same_place_is_renamed(self):
+        old = dump_of("1", p=[entry(text="One"), entry(text="Two"), entry(text="Three")])
+        new = dump_of("2", p=[entry(text="One"), entry(text="Deux"), entry(text="Three")])
+        (row,) = self.rows(old, new)
+        self.assertEqual(row["change"], "renamed")
+
+    def test_added_and_removed_entries(self):
+        old = dump_of("1", p=[entry(text="One"), entry(text="Two")])
+        new = dump_of("2", p=[entry(text="One"), entry(text="Two"), entry(text="Three"), entry(text="Four")])
+        self.assertEqual([r["change"] for r in self.rows(old, new)], ["added", "added"])
+        self.assertEqual([r["change"] for r in self.rows(new, old)], ["removed", "removed"])
+
+    def test_an_id_in_another_pane_is_moved_not_added_and_removed(self):
+        box = entry("checkbox", "Smooth scrolling", "smooth")
+        old = dump_of("1", a=[box], b=[entry(text="X")])
+        new = dump_of("2", a=[], b=[entry(text="X"), box])
+        (row,) = self.rows(old, new)
+        self.assertEqual((row["change"], row["id"]), ("moved", "smooth"))
+        self.assertIn("now in b", row["new"])
+
+    def test_a_state_change_is_reported_as_state(self):
+        old = dump_of("1", p=[entry("checkbox", "Smooth", "s", checked=True)])
+        new = dump_of("2", p=[entry("checkbox", "Smooth", "s", checked=False)])
+        (row,) = self.rows(old, new)
+        self.assertEqual(row["change"], "state")
+
+    def test_other_options_are_reported(self):
+        a, b = entry("menulist", "", "m"), entry("menulist", "", "m")
+        a["options"], b["options"] = ["One", "Two"], ["One", "Two", "Three"]
+        (row,) = self.rows(dump_of("1", p=[a]), dump_of("2", p=[b]))
+        self.assertEqual(row["change"], "options")
+
+    def test_a_new_pane_is_added(self):
+        (row,) = self.rows(dump_of("1", a=[]), dump_of("2", a=[], b=[]))
+        self.assertEqual((row["pane"], row["change"]), ("b", "added"))
+
+    def test_the_version_label_is_ignored(self):
+        old = dump_of("1", p=[entry("label", "Version 160.0", "version")])
+        new = dump_of("2", p=[entry("label", "Version 162.0", "version")])
+        self.assertEqual(self.rows(old, new), [])
+
+    def test_the_same_text_twice_does_not_confuse_the_match(self):
+        old = dump_of("1", p=[entry(text="Add\u2026"), entry(text="Add\u2026")])
+        new = dump_of("2", p=[entry(text="Add\u2026"), entry(text="Add\u2026"), entry(text="Add\u2026")])
+        self.assertEqual([r["change"] for r in self.rows(old, new)], ["added"])
+
+    def test_a_temporary_profile_path_is_not_a_difference(self):
+        e = entry("input:text", "", "path", value="/private/var/x/T/tb-shot-ab_12/ImapMail")
+        self.assertEqual(tb_shot.clean_entry(e)["state"]["value"], "<temp>/ImapMail")
+
+    def test_the_markdown_has_both_tables(self):
+        old = dump_of("160.0", p=[entry("a", "Account Settings", "accountButton"), entry("checkbox", "X", "x", checked=True)])
+        new = dump_of("162.0", p=[entry("a", "Accounts", "accountButton"), entry("checkbox", "X", "x", checked=False)])
+        text = tb_shot.diff_markdown(old, new, self.rows(old, new))
+        self.assertIn("Thunderbird 160.0 (en-US) compared with 162.0 (en-US)", text)
+        self.assertIn("| p | renamed | accountButton |", text)
+        self.assertIn("can depend on the computer", text)
+        self.assertEqual(text.count("| p |"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
