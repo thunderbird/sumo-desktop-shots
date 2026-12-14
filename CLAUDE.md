@@ -30,9 +30,14 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
     the new window first, and click in a `setTimeout`.
   - Chrome access needs `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`.
   - A popup menu is a window of its own. A window snapshot does not show it, so `tb_screen.py` captures the
-    screen (macOS only, #13, #14). It needs the Screen Recording and Accessibility permissions for the terminal.
+    screen (macOS and Windows, #13, #22. Linux is #14). On macOS it needs the Screen Recording and Accessibility permissions for the terminal.
     Thunderbird must be the front program, and it is put there once before the first menu opens, because a
     change of the front program closes a menu. If another program is in front, no picture is taken.
+  - Windows (#22): give `--app` the path of `thunderbird.exe`, not of its folder. The screen capture is PowerShell
+    with `System.Drawing`. `gh` output is read as UTF-8, and `kb_post.py`, `tb_run.py` and `md_to_feature.py` print UTF-8,
+    because `{menu ☰}` breaks in the Windows code page. A run copies the signed-in profile without `session.json`, so a
+    tab left open at sign-in is not in a picture. Give a Windows run its own `--name`, so that its release does not
+    replace the pictures of a macOS run of the same list.
   - Do not bring another program to the front while a run goes, Firefox least of all: a click, a
     notification, or a script that opens Firefox (`sumo_gallery.py`) closes the open menu. There is no
     way to keep a menu open then. The run stops at once when it sees the menu gone, and it starts the
@@ -44,7 +49,7 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
   - `uv run python test_tb_run.py` (97)
   - `uv run python test_tb_record.py` (22)
   - `uv run python test_md_to_feature.py` (23)
-  - `uv run python test_tb_screen.py` (25)
+  - `uv run python test_tb_screen.py` (30)
   - `uv run python test_kb_post.py` (20)
   - `uv run python test_sumo_gallery.py` (28)
   - `uv run python test_make_chrome_addon.py` (6)
