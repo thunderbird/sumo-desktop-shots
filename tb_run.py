@@ -712,6 +712,16 @@ if (!open.length) return null;
 return { x: window.mozInnerScreenX, y: window.mozInnerScreenY, scale: window.devicePixelRatio };
 """
 
+# The newest open panel or menu, where it is in the window. A panel is in a window of its own,
+# so its place is its place on the screen, less the place of the window.
+NEW_POPUP_JS = """
+const open = [...document.querySelectorAll('panel, menupopup')].filter((p) => p.state == 'open');
+const p = open[open.length - 1];
+if (!p) return null;
+const r = p.getBoundingClientRect();
+return { x: p.screenX - window.mozInnerScreenX, y: p.screenY - window.mozInnerScreenY, width: r.width, height: r.height };
+"""
+
 # The element that has the keyboard focus, for a key press.
 FOCUS_JS = DOCS_JS + """
 let el = document.activeElement, ox = 0, oy = 0;
@@ -943,6 +953,13 @@ class Runner:
         raise LookupError(f'no folder or account "{first}" in the folder pane. Is the Mail tab the current tab? '
                           'Start the steps with: Press {key Ctrl+1}')
 
+    def wait_for_popup(self, seconds=3):
+        """A click on a web page can open a panel of Thunderbird, such as the permission request of an
+        add-on. It comes a moment after the click. Waits for it, and goes on if none comes."""
+        deadline = time.time() + seconds
+        while time.time() < deadline and not self.tb.m.js(POPUP_JS):
+            time.sleep(0.2)
+
     def mouse_click(self, box):
         """A real click in the middle of a box, given in window coordinates."""
         actions = [{"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"}, "actions": [
@@ -1009,8 +1026,10 @@ class Runner:
         window = self.window_size()
         crop = crop_around(box, window, pane=box and box.get("pane"))
         self.shot(before, crop, box)
+        popup_before = bool(m.js(POPUP_JS))
         if box and box.get("web"):
             self.mouse_click(box)  # an element of a web page is not in the window's own documents
+            self.wait_for_popup()
         elif kind in ("click", "folder"):
             m.js(CLICK_EL_JS)
         elif kind == "type":
@@ -1024,6 +1043,12 @@ class Runner:
         # is empty. Show the top of its pane, where the result is.
         if box and box.get("pane") and m.js(GONE_JS):
             crop = crop_pane_top(box["pane"], window)
+        if box and box.get("web") and not popup_before:
+            # A click on a web page opened a panel of Thunderbird (the permission request of an
+            # add-on): the picture shows the panel, not the place of the click.
+            panel = m.js(NEW_POPUP_JS) if m.js(POPUP_JS) else None
+            if panel and panel["width"] > 0:
+                crop = crop_around(panel, window)
         self.shot(after, crop, None)
         self.menu_was_open = bool(m.js(POPUP_JS))
 

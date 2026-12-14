@@ -583,6 +583,18 @@ class WebButtonTests(unittest.TestCase):
         runner.locate("+ Add to Thunderbird")
         self.assertTrue(any("20 buttons or links" in line for line in said))
 
+    def test_a_panel_that_opens_after_a_web_click_is_waited_for(self):
+        answers = iter([None, None, {"x": 0, "y": 0, "scale": 1}])
+        asked = []
+
+        def js(script, *args):
+            asked.append(script)
+            return next(answers)
+        tb = types.SimpleNamespace(m=types.SimpleNamespace(js=js))
+        runner = tb_run.Runner(tb, {}, {}, "out", say=lambda m: None)
+        runner.wait_for_popup()
+        self.assertEqual(asked, [tb_run.POPUP_JS] * 3)
+
     def test_a_mouse_click_goes_to_the_middle_of_the_box(self):
         runner, calls = self.runner(self.WEB)
         runner.mouse_click(self.WEB)
