@@ -127,7 +127,8 @@ class Application(unittest.TestCase):
             tb_shot.Thunderbird(self.make_app("160.0"), expect="159")
 
     def test_the_program_in_a_bundle(self):
-        self.assertEqual(tb_shot.binary_of("/A/Thunderbird.app"), "/A/Thunderbird.app/Contents/MacOS/thunderbird")
+        self.assertEqual(tb_shot.binary_of("/A/Thunderbird.app"),
+                         os.path.join("/A/Thunderbird.app", "Contents", "MacOS", "thunderbird"))
         self.assertEqual(tb_shot.binary_of("/usr/bin/thunderbird"), "/usr/bin/thunderbird")
 
 
