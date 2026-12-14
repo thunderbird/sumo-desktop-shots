@@ -7,8 +7,8 @@
 The runner takes its pictures with a snapshot of the Thunderbird window. A popup
 menu is a window of its own, so the snapshot does not show it. This file takes the
 picture from the screen instead, and draws the red outline on the saved picture,
-because the outline that the runner draws is inside the window. Only macOS works so
-far. Windows is #13 and Linux is #14.
+because the outline that the runner draws is inside the window. macOS and Windows work
+(Windows: #13, #22). Linux is #14.
 
 The module is standard library only. It reads and writes the PNG files itself.
 """
@@ -28,42 +28,86 @@ SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 def capture_available(platform=None):
     """True on a system where a screen capture is built."""
-    return (platform or sys.platform) == "darwin"
+    return (platform or sys.platform) in ("darwin", "win32")
 
 
 def require_capture(platform=None):
     """Raise RuntimeError on a system where no screen capture is built."""
     if not capture_available(platform):
-        raise RuntimeError("a screen capture is built only for macOS so far (#13, #14)")
+        raise RuntimeError("a screen capture is built only for macOS and Windows so far (#14)")
 
 
 ASN = re.compile(r"ASN:[0-9a-fx]+-[0-9a-fx]+")
 
 
-def check_front(pid, run=subprocess.run):
+# Windows: PowerShell with the user32 functions. A popup menu is a window of the same
+# program, so the front window belongs to the process of Thunderbird.
+WIN_API = """
+Add-Type -AssemblyName System.Drawing
+Add-Type -Name W -Namespace T3 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+'@
+[T3.W]::SetProcessDPIAware() | Out-Null
+"""
+
+
+def run_powershell(script, run=subprocess.run):
+    return run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+               capture_output=True, text=True, encoding="utf-8", check=False)
+
+
+def front_pid_windows(run=subprocess.run):
+    """The process ID of the front window on Windows, or None."""
+    done = run_powershell(WIN_API + "$p = 0; [T3.W]::GetWindowThreadProcessId([T3.W]::GetForegroundWindow(), [ref]$p) | Out-Null; $p", run)
+    try:
+        return int((done.stdout or "").strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return None
+
+
+def check_front(pid, run=subprocess.run, platform=None):
     """Raise RuntimeError unless the program with this process ID is the front program on
     macOS. A screen capture shows every window on the screen, so a window of another
     program on top (a terminal, for example) would be in the picture. No picture is
-    taken then."""
+    taken then. On Windows it is the front window that is checked."""
     pid = int(pid)
+    if (platform or sys.platform) == "win32":
+        if front_pid_windows(run) != pid:
+            raise RuntimeError("Thunderbird is not the front program, so other windows could be in the picture")
+        return
     ours = ASN.search(run(["lsappinfo", "find", f"pid={pid}"], capture_output=True, text=True, check=False).stdout)
     front = ASN.search(run(["lsappinfo", "front"], capture_output=True, text=True, check=False).stdout)
     if not ours or not front or ours.group(0) != front.group(0):
         raise RuntimeError("Thunderbird is not the front program, so other windows could be in the picture")
 
 
-def bring_to_front(pid, run=subprocess.run, sleep=time.sleep):
+def bring_to_front(pid, run=subprocess.run, sleep=time.sleep, platform=None):
     """Make the program with this process ID the front program on macOS, and check it.
     Do this before a popup menu opens, because a change of the front program closes a
     popup menu. Raises RuntimeError if it does not work."""
     pid = int(pid)
+    if (platform or sys.platform) == "win32":
+        # Windows lets a program take the front only after a key press: a tap on Alt allows it.
+        script = (WIN_API + f"[T3.W]::keybd_event(0x12,0,0,[UIntPtr]::Zero); [T3.W]::keybd_event(0x12,0,2,[UIntPtr]::Zero); "
+                  f"$h = (Get-Process -Id {pid}).MainWindowHandle; [T3.W]::ShowWindow($h, 9) | Out-Null; [T3.W]::SetForegroundWindow($h) | Out-Null")
+        done = run_powershell(script, run)
+        if done.returncode != 0:
+            raise RuntimeError(f"Thunderbird could not be brought to the front: {(done.stderr or '').strip()}")
+        sleep(0.5)
+        check_front(pid, run, platform)
+        return
     script = f'tell application "System Events" to set frontmost of (first process whose unix id is {pid}) to true'
     done = run(["osascript", "-e", script], capture_output=True, text=True, check=False)
     if done.returncode != 0:
         raise RuntimeError(f"Thunderbird could not be brought to the front: {(done.stderr or '').strip()}. "
                            "Does the terminal have the Accessibility permission in System Settings?")
     sleep(0.5)
-    check_front(pid, run)
+    check_front(pid, run, platform)
 
 
 def read_png(data):
@@ -225,12 +269,42 @@ def capture_macos(rect, scale=1, run=subprocess.run):
         os.rmdir(folder)
 
 
+def capture_windows(rect, scale=1, run=subprocess.run):
+    """The PNG bytes of a part of the screen on Windows, at scale 1. `rect` is (x, y, width,
+    height) in CSS pixels. The screen has `scale` pixels for each one, so the capture is
+    made smaller to width x height."""
+    x, y, width, height = (round(v) for v in rect)
+    folder = tempfile.mkdtemp(prefix="tb-screen-")
+    path = os.path.join(folder, "capture.png")
+    try:
+        script = (WIN_API + f"$s = {float(scale)}; "
+                  f"$pw = [int][math]::Round({width} * $s); $ph = [int][math]::Round({height} * $s); "
+                  f"$big = New-Object System.Drawing.Bitmap $pw, $ph; "
+                  "$g = [System.Drawing.Graphics]::FromImage($big); "
+                  f"$g.CopyFromScreen([int][math]::Round({x} * $s), [int][math]::Round({y} * $s), 0, 0, $big.Size); $g.Dispose(); "
+                  f"$out = New-Object System.Drawing.Bitmap {width}, {height}; "
+                  "$g = [System.Drawing.Graphics]::FromImage($out); "
+                  "$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic; "
+                  f"$g.DrawImage($big, 0, 0, {width}, {height}); $g.Dispose(); "
+                  f"$out.Save('{path}', [System.Drawing.Imaging.ImageFormat]::Png)")
+        done = run_powershell(script, run)
+        if done.returncode != 0 or not os.path.isfile(path):
+            raise RuntimeError(f"the screen capture failed: {(done.stderr or '').strip() or 'no picture'}")
+        with open(path, "rb") as f:
+            return f.read()
+    finally:
+        for name in os.listdir(folder):
+            os.remove(os.path.join(folder, name))
+        os.rmdir(folder)
+
+
 def screen_shot(path, rect, scale, outline, color, line, platform=None, run=subprocess.run, corners=()):
     """Save a screen capture of `rect` (screen points) to `path`, with a frame drawn on
     `outline` (pixels of the picture) if there is one. `corners` are the window corners that
     the picture touches: they are squared (see square_corners). Returns (width, height)."""
     require_capture(platform)
-    width, height, channels, rows = read_png(capture_macos(rect, scale, run))
+    capture = capture_windows if (platform or sys.platform) == "win32" else capture_macos
+    width, height, channels, rows = read_png(capture(rect, scale, run))
     if corners:
         square_corners(rows, channels, corners)
     if outline:
