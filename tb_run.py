@@ -627,7 +627,13 @@ if (!hits.length) {
 } else {
   hits[0].scrollIntoView({ block: 'center' });
   const r = hits[0].getBoundingClientRect();
-  sendAsyncMessage(%(name)s, { x: r.x, y: r.y, width: r.width, height: r.height, matches: hits.length });
+  // The row or card that holds the element: the nearest parent that is at least 400 pixels wide.
+  let row = null;
+  for (let n = hits[0].parentElement; n && n.localName != 'body'; n = n.parentElement) {
+    const q = n.getBoundingClientRect();
+    if (q.width >= 400 && q.height >= r.height) { row = { x: q.x, y: q.y, width: q.width, height: q.height }; break; }
+  }
+  sendAsyncMessage(%(name)s, { x: r.x, y: r.y, width: r.width, height: r.height, matches: hits.length, row, dpr: content.devicePixelRatio });
 }
 """
 
@@ -642,12 +648,25 @@ const done = (v) => { mm.removeMessageListener(name, on); resolve(v); };
 function on(m) {
   if (!m.data) return done(null);
   const b = browser.getBoundingClientRect();
-  done({ x: b.x + m.data.x, y: b.y + m.data.y, width: m.data.width, height: m.data.height, matches: m.data.matches,
-         pane: { x: b.x, y: b.y, width: b.width, height: b.height }, web: true, id: browser.currentURI.spec });
+  // The page measures in its own pixels, and the zoom scales them. The zoom that shows is not exactly
+  // the zoom that was asked for (80% shows as 78.9%), but the page knows its pixel ratio.
+  const z = (m.data.dpr / window.devicePixelRatio) || 1;
+  const row = m.data.row && { x: b.x + m.data.row.x * z, y: b.y + m.data.row.y * z, width: m.data.row.width * z,
+                              height: m.data.row.height * z };
+  done({ x: b.x + m.data.x * z, y: b.y + m.data.y * z, width: m.data.width * z, height: m.data.height * z,
+         matches: m.data.matches,
+         pane: row || { x: b.x, y: b.y, width: b.width, height: b.height }, web: true, id: browser.currentURI.spec });
 }
 mm.addMessageListener(name, on);
 mm.loadFrameScript('data:application/javascript,' + encodeURIComponent(frameScript), false);
 setTimeout(() => done(null), 4000);
+"""
+
+# The zoom of the web page in the tab that shows now.
+WEB_ZOOM_JS = """
+const browser = document.getElementById('tabmail').currentTabInfo.browser;
+if (arguments[0]) browser.fullZoom = arguments[0];
+return browser.fullZoom;
 """
 
 # The standard folders, by their English names. Thunderbird shows them in the language of
@@ -721,6 +740,9 @@ if (!p) return null;
 const r = p.getBoundingClientRect();
 return { x: p.screenX - window.mozInnerScreenX, y: p.screenY - window.mozInnerScreenY, width: r.width, height: r.height };
 """
+
+# Where the window is on the screen.
+WINDOW_ORIGIN_JS = "return { x: window.mozInnerScreenX, y: window.mozInnerScreenY, scale: window.devicePixelRatio };"
 
 # The element that has the keyboard focus, for a key press.
 FOCUS_JS = DOCS_JS + """
@@ -830,6 +852,15 @@ def crop_start(box_start, box_size, pane_start, pane_size, window, size, margin=
     return round(min(max(start, 0), window - size))
 
 
+def web_zoom_for(row_width, zoom=1, limit=tb_shot.MAX_PX):
+    """The zoom of a web page that makes a row `row_width` pixels wide fit in a picture with
+    room for the outline at both sides. Steps of 5%, and not below 50%. 1 if it fits."""
+    room = limit - 2 * (tb_shot.OUTLINE_PX + OUTLINE_GAP)
+    if row_width <= room:
+        return 1
+    return max(0.5, int(zoom * room / row_width * 20) / 20)
+
+
 def crop_around(box, window, limit=tb_shot.MAX_PX, pane=None):
     """The part of the window to photograph: at most `limit` pixels each way,
     around `box` (x, y, width, height) and kept inside the window. `pane` is the
@@ -923,6 +954,17 @@ class Runner:
         name = f"tbrun:web{self.web_calls}"
         script = WEB_FRAME_SCRIPT % {"text": json.dumps(text), "name": json.dumps(name)}
         found = self.tb.m.js_async(WEB_JS, text, script, name)
+        if found and not getattr(self, "web_zoomed", False):
+            zoom = web_zoom_for(found["pane"]["width"], found.get("zoom", 1))
+            if zoom < 1:
+                # The row of the button is wider than a picture can be, so the name of the add-on
+                # and the button would not be in one picture. Show the page smaller, once.
+                self.web_zoomed = True
+                self.say(f"  note: the row of the button is {round(found['pane']['width'])} pixels wide: "
+                         f"the page is shown at {round(zoom * 100)}% so that the picture holds all of it")
+                self.tb.m.js(WEB_ZOOM_JS, zoom)
+                time.sleep(1.5)  # the page lays itself out again, and the button moves
+                return self.locate_web(text)
         if found and found.get("matches", 1) > 1:
             self.say(f"  note: {found['matches']} buttons or links of the page match \"{text}\"; using the first")
         return found
@@ -970,6 +1012,10 @@ class Runner:
 
     def shot(self, path, crop, box):
         popup = self.tb.m.js(POPUP_JS)
+        if not popup and getattr(self, "web_zoomed", False):
+            # The window snapshot draws a zoomed web page at the wrong size, so the picture is
+            # taken from the screen, as a picture with a popup menu is.
+            popup = self.tb.m.js(WINDOW_ORIGIN_JS)
         frame = frame_around(box, crop) if box else None
         size = None
         if popup:

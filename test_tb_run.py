@@ -595,6 +595,24 @@ class WebButtonTests(unittest.TestCase):
         runner.wait_for_popup()
         self.assertEqual(asked, [tb_run.POPUP_JS] * 3)
 
+    def test_a_row_wider_than_a_picture_zooms_the_page_out_once(self):
+        wide = dict(self.WEB, pane={"x": 399, "y": 400, "width": 722, "height": 103})
+        fits = dict(self.WEB, pane={"x": 399, "y": 400, "width": 578, "height": 83})
+        answers, zooms, said = iter([wide, fits]), [], []
+        tb = types.SimpleNamespace(m=types.SimpleNamespace(
+            js=lambda script, *args: zooms.append(args) or None,
+            js_async=lambda script, *args: next(answers), cmd=lambda *a: None))
+        runner = tb_run.Runner(tb, {}, {}, "out", say=said.append)
+        self.assertEqual(runner.locate_web("+ Add to Thunderbird"), fits)
+        self.assertEqual(zooms, [(0.8,)])
+        self.assertTrue(any("80%" in line for line in said))
+
+    def test_the_zoom_that_makes_a_row_fit(self):
+        room = tb_run.tb_shot.MAX_PX - 2 * (tb_run.tb_shot.OUTLINE_PX + tb_run.OUTLINE_GAP)
+        self.assertEqual(tb_run.web_zoom_for(room), 1)
+        self.assertEqual(tb_run.web_zoom_for(722), 0.8)
+        self.assertEqual(tb_run.web_zoom_for(5000), 0.5)
+
     def test_a_mouse_click_goes_to_the_middle_of_the_box(self):
         runner, calls = self.runner(self.WEB)
         runner.mouse_click(self.WEB)
@@ -612,14 +630,17 @@ class WebButtonTests(unittest.TestCase):
         js = """
 const sent = [];
 const sendAsyncMessage = (n, d) => sent.push(d);
+const row = { localName: 'div', getBoundingClientRect: () => ({ x: 0, y: 1, width: 700, height: 90 }),
+              parentElement: { localName: 'body' } };
 const mk = (text, w) => ({ textContent: text, getAttribute: () => null, value: undefined, scrollIntoView() {},
-                          getBoundingClientRect: () => ({ x: 1, y: 2, width: w, height: 3 }) });
+                          parentElement: row, getBoundingClientRect: () => ({ x: 1, y: 2, width: w, height: 3 }) });
 const content = { document: { querySelectorAll: () => [mk('Other', 5), mk(' Add to\\n Thunderbird ', 0), mk('add to thunderbird', 7)] } };
 """ + script + """
 console.log(JSON.stringify(sent));
 """
         done = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(done.stdout), [{"x": 1, "y": 2, "width": 7, "height": 3, "matches": 1}])
+        self.assertEqual(json.loads(done.stdout), [{"x": 1, "y": 2, "width": 7, "height": 3, "matches": 1,
+                                                 "row": {"x": 0, "y": 1, "width": 700, "height": 90}}])
 
 
 class FolderLookupTests(unittest.TestCase):
