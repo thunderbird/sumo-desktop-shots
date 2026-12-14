@@ -51,6 +51,11 @@ the same as the ones above:
 
 {key Ctrl}+{key 2} is the same as {key Ctrl+2}. The menu button ☰ is the "AppMenu"
 button. Markup inside quotes is text, not markup.
+
+A button or link of a web page, such as {button + Add to Thunderbird} on addons.thunderbird.net,
+is found by its text in the tab that shows now, after the Thunderbird strings. The "+" and the
+case do not count. The first one that shows is pressed, with a real mouse click. The profile
+must be signed in, because only those runs are online.
 """
 
 import html
@@ -604,6 +609,47 @@ if (popup && popup.state == 'open' && typeof el.screenX == 'number') {
 return Object.assign({ x: ox + r.x, y: oy + r.y, width: r.width, height: r.height, pane: paneOf(el, ox, oy) }, note);
 """
 
+# A button or a link in a web page, such as the "Add to Thunderbird" button of
+# addons.thunderbird.net, in the tab that shows now. A web page runs in its own process, so
+# the window cannot read it. A frame script runs in the page, and tells the window where the
+# element is. The text matches without its "+" (the page draws a plus with CSS), without case,
+# and with spaces in one piece. The answer is a place in the window, or null.
+WEB_FRAME_SCRIPT = """
+const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim().replace(/^\\+\\s*/, '').toLowerCase();
+const want = norm(%(text)s);
+const named = (e) => [e.textContent, e.getAttribute('aria-label'), e.getAttribute('title'), e.value]
+  .filter(Boolean).map(norm);
+const hits = [...content.document.querySelectorAll('a, button, [role=button], input[type=button], input[type=submit]')]
+  .filter((e) => named(e).includes(want))
+  .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+if (!hits.length) {
+  sendAsyncMessage(%(name)s, null);
+} else {
+  hits[0].scrollIntoView({ block: 'center' });
+  const r = hits[0].getBoundingClientRect();
+  sendAsyncMessage(%(name)s, { x: r.x, y: r.y, width: r.width, height: r.height, matches: hits.length });
+}
+"""
+
+WEB_JS = """
+const [text, frameScript, name, resolve] = [arguments[0], arguments[1], arguments[2], arguments[arguments.length - 1]];
+const tabs = document.getElementById('tabmail');
+const info = tabs && tabs.currentTabInfo;
+const browser = info && info.browser;
+if (!browser || !browser.currentURI || !/^https?:/.test(browser.currentURI.spec)) return resolve(null);
+const mm = browser.messageManager;
+const done = (v) => { mm.removeMessageListener(name, on); resolve(v); };
+function on(m) {
+  if (!m.data) return done(null);
+  const b = browser.getBoundingClientRect();
+  done({ x: b.x + m.data.x, y: b.y + m.data.y, width: m.data.width, height: m.data.height, matches: m.data.matches,
+         pane: { x: b.x, y: b.y, width: b.width, height: b.height }, web: true, id: browser.currentURI.spec });
+}
+mm.addMessageListener(name, on);
+mm.loadFrameScript('data:application/javascript,' + encodeURIComponent(frameScript), false);
+setTimeout(() => done(null), 4000);
+"""
+
 # The standard folders, by their English names. Thunderbird shows them in the language of
 # the window ("Posteingang"), but each row has the same type in every language.
 FOLDER_TYPES = {"inbox": "inbox", "drafts": "drafts", "sent": "sent", "archives": "archive", "archive": "archive",
@@ -832,22 +878,44 @@ class Runner:
         self.menu_was_open = False  # a popup menu was open when the last step ended
 
     def locate(self, text, role="click", menu=None):
-        ids = label_ids(self.labels, text)
+        missing = None
+        try:
+            ids = label_ids(self.labels, text)
+        except LookupError as e:
+            if role != "click":
+                raise
+            ids, missing = [], e  # not a Thunderbird string: it may be a button of a web page
         menu_ids = label_ids(self.labels, menu) if menu else None
         texts = sorted({self.strings[i] for i in ids if i in self.strings})
         found = None
         deadline = time.time() + 10
         while time.time() < deadline:
-            found = self.tb.m.js(LOCATE_JS, ids, role, menu_ids, texts)
+            found = self.tb.m.js(LOCATE_JS, ids, role, menu_ids, texts) if ids else None
             if found:
                 if found.get("matches", 1) > 1:
                     self.say(f"  note: {found['matches']} elements match \"{text}\"; using {found['id']} "
                              f"(the first on the page; others: {', '.join(found['others'])})")
                 return found
+            if role == "click":
+                web = self.locate_web(text)
+                if web:
+                    return web
             time.sleep(0.25)
+        if missing:
+            raise LookupError(f"{missing}, and no button or link of the web page in the tab has that text")
         raise LookupError(f'"{text}" is in no string that shows in the window now (tried {len(ids)} string IDs). '
                           "If the item is in a menu, the menu may have closed: a change of the front program "
                           "closes a menu, so do not use the computer while a run goes")
+
+    def locate_web(self, text):
+        """A button or link of the web page in the tab that shows now: its place in the window, or None."""
+        self.web_calls = getattr(self, "web_calls", 0) + 1
+        name = f"tbrun:web{self.web_calls}"
+        script = WEB_FRAME_SCRIPT % {"text": json.dumps(text), "name": json.dumps(name)}
+        found = self.tb.m.js_async(WEB_JS, text, script, name)
+        if found and found.get("matches", 1) > 1:
+            self.say(f"  note: {found['matches']} buttons or links of the page match \"{text}\"; using the first")
+        return found
 
     def locate_folder(self, name):
         """The row of a folder or account in the folder pane (see FOLDER_JS). `name` is
@@ -874,6 +942,14 @@ class Runner:
             time.sleep(0.25)
         raise LookupError(f'no folder or account "{first}" in the folder pane. Is the Mail tab the current tab? '
                           'Start the steps with: Press {key Ctrl+1}')
+
+    def mouse_click(self, box):
+        """A real click in the middle of a box, given in window coordinates."""
+        actions = [{"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"}, "actions": [
+            {"type": "pointerMove", "x": int(box["x"] + box["width"] / 2), "y": int(box["y"] + box["height"] / 2),
+             "origin": "viewport"},
+            {"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}]}]
+        self.tb.m.cmd("WebDriver:PerformActions", {"actions": actions})
 
     def shot(self, path, crop, box):
         popup = self.tb.m.js(POPUP_JS)
@@ -933,7 +1009,9 @@ class Runner:
         window = self.window_size()
         crop = crop_around(box, window, pane=box and box.get("pane"))
         self.shot(before, crop, box)
-        if kind in ("click", "folder"):
+        if box and box.get("web"):
+            self.mouse_click(box)  # an element of a web page is not in the window's own documents
+        elif kind in ("click", "folder"):
             m.js(CLICK_EL_JS)
         elif kind == "type":
             m.js(TYPE_JS, args[0])

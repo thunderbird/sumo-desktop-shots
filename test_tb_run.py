@@ -537,6 +537,79 @@ class FakeMarionette:
         return "data:image/png;base64," + base64.b64encode(tb_screen.write_png(2, 2, 3, [bytearray(6)] * 2)).decode()
 
 
+class WebButtonTests(unittest.TestCase):
+    """A button of a web page: found by its text in the page, pressed with a real mouse click (#8)."""
+
+    WEB = {"x": 887, "y": 333, "width": 178, "height": 56, "matches": 1, "web": True,
+           "pane": {"x": 0, "y": 80, "width": 1280, "height": 720}, "id": "https://addons.thunderbird.net/"}
+
+    def runner(self, web, said=None):
+        calls = {"cmd": [], "js_async": []}
+
+        def js(script, *args):
+            return None  # nothing in the window's own documents
+
+        def js_async(script, *args):
+            calls["js_async"].append(args)
+            return web
+
+        def cmd(name, params=None):
+            calls["cmd"].append((name, params))
+        tb = types.SimpleNamespace(m=types.SimpleNamespace(js=js, js_async=js_async, cmd=cmd))
+        return tb_run.Runner(tb, {}, {}, "out", say=(said if said is not None else []).append), calls
+
+    def test_a_text_that_is_no_thunderbird_string_is_looked_for_in_the_web_page(self):
+        runner, calls = self.runner(self.WEB)
+        self.assertEqual(runner.locate("+ Add to Thunderbird"), self.WEB)
+        text, script, name = calls["js_async"][0]
+        self.assertEqual(text, "+ Add to Thunderbird")
+        self.assertIn('"+ Add to Thunderbird"', script)  # the page script gets the text, quoted
+        self.assertIn(name, script)
+
+    def test_a_text_in_no_string_and_no_page_says_both(self):
+        runner, _ = self.runner(None)
+        real_time = tb_run.time
+        fake = types.SimpleNamespace(time=iter([0, 0, 11]).__next__, sleep=lambda s: None)
+        tb_run.time = fake
+        try:
+            with self.assertRaisesRegex(LookupError, "no Thunderbird string.*no button or link of the web page"):
+                runner.locate("Nope")
+        finally:
+            tb_run.time = real_time
+
+    def test_more_than_one_match_is_said(self):
+        said = []
+        runner, _ = self.runner(dict(self.WEB, matches=20), said)
+        runner.locate("+ Add to Thunderbird")
+        self.assertTrue(any("20 buttons or links" in line for line in said))
+
+    def test_a_mouse_click_goes_to_the_middle_of_the_box(self):
+        runner, calls = self.runner(self.WEB)
+        runner.mouse_click(self.WEB)
+        name, params = calls["cmd"][0]
+        self.assertEqual(name, "WebDriver:PerformActions")
+        move = params["actions"][0]["actions"][0]
+        self.assertEqual((move["x"], move["y"], move["origin"]), (887 + 89, 333 + 28, "viewport"))
+
+    def test_the_page_script_ignores_a_plus_and_case(self):
+        import shutil
+        import subprocess
+        if not shutil.which("node"):
+            self.skipTest("node is not installed")
+        script = tb_run.WEB_FRAME_SCRIPT % {"text": json.dumps("+ Add  to Thunderbird"), "name": '"m"'}
+        js = """
+const sent = [];
+const sendAsyncMessage = (n, d) => sent.push(d);
+const mk = (text, w) => ({ textContent: text, getAttribute: () => null, value: undefined, scrollIntoView() {},
+                          getBoundingClientRect: () => ({ x: 1, y: 2, width: w, height: 3 }) });
+const content = { document: { querySelectorAll: () => [mk('Other', 5), mk(' Add to\\n Thunderbird ', 0), mk('add to thunderbird', 7)] } };
+""" + script + """
+console.log(JSON.stringify(sent));
+"""
+        done = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(done.stdout), [{"x": 1, "y": 2, "width": 7, "height": 3, "matches": 1}])
+
+
 class FolderLookupTests(unittest.TestCase):
     """Runner.locate_folder with a fake Marionette."""
 
