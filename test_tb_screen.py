@@ -5,6 +5,7 @@
 """Tests for tb_screen.py. They need no screen and no Thunderbird."""
 
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -196,31 +197,31 @@ class FrontTests(unittest.TestCase):
 
     def test_the_program_is_brought_to_the_front_and_checked(self):
         run, calls = self.fake_run("ASN:0x0-0x758157a:")
-        s.bring_to_front(4242, run, sleep=lambda t: None)
+        s.bring_to_front(4242, run, sleep=lambda t: None, platform="darwin")
         self.assertIn("unix id is 4242", calls[0][-1])
         self.assertEqual([c[0] for c in calls], ["osascript", "lsappinfo", "lsappinfo"])
 
     def test_a_check_only_looks_and_does_not_change_the_front_program(self):
         run, calls = self.fake_run("ASN:0x0-0x758157a:")
-        s.check_front(4242, run)
+        s.check_front(4242, run, platform="darwin")
         self.assertEqual([c[0] for c in calls], ["lsappinfo", "lsappinfo"])
         run, _ = self.fake_run("ASN:0x0-0x14014:")
         with self.assertRaisesRegex(RuntimeError, "not the front program"):
-            s.check_front(4242, run)
+            s.check_front(4242, run, platform="darwin")
 
     def test_another_front_program_is_refused(self):
         run, _ = self.fake_run("ASN:0x0-0x14014:")
         with self.assertRaisesRegex(RuntimeError, "not the front program"):
-            s.bring_to_front(4242, run, sleep=lambda t: None)
+            s.bring_to_front(4242, run, sleep=lambda t: None, platform="darwin")
 
     def test_a_refused_script_names_the_permission(self):
         run, _ = self.fake_run("", osascript_code=1)
         with self.assertRaisesRegex(RuntimeError, "Accessibility permission"):
-            s.bring_to_front(4242, run, sleep=lambda t: None)
+            s.bring_to_front(4242, run, sleep=lambda t: None, platform="darwin")
 
     def test_no_capture_is_built_for_other_systems(self):
         s.require_capture("darwin")
-        with self.assertRaisesRegex(RuntimeError, "#13, #14"):
+        with self.assertRaisesRegex(RuntimeError, "#14"):
             s.require_capture("linux")
 
 
@@ -276,13 +277,56 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(bytes(rows[6][24:28]), bytes(4))
 
     def test_other_systems_say_which_issue(self):
-        with self.assertRaisesRegex(RuntimeError, "#13, #14"):
-            s.screen_shot("x.png", (0, 0, 2, 2), 1, None, "#f71701", 2, platform="win32")
+        with self.assertRaisesRegex(RuntimeError, "#14"):
+            s.screen_shot("x.png", (0, 0, 2, 2), 1, None, "#f71701", 2, platform="linux")
 
-    def test_only_macos_has_a_capture(self):
+    def test_only_macos_and_windows_have_a_capture(self):
         self.assertTrue(s.capture_available("darwin"))
-        self.assertFalse(s.capture_available("win32"))
+        self.assertTrue(s.capture_available("win32"))
         self.assertFalse(s.capture_available("linux"))
+
+
+class WindowsTests(unittest.TestCase):
+    def fake_run(self, stdout="", code=0, png=None):
+        calls = []
+
+        def run(command, **kw):
+            calls.append(command[-1])
+            if png is not None and "Save(" in command[-1]:
+                path = re.search(r"Save\('([^']+)'", command[-1]).group(1)
+                with open(path, "wb") as f:
+                    f.write(png)
+            return subprocess.CompletedProcess(command, code, stdout, "boom" if code else "")
+        return run, calls
+
+    def test_the_front_window_must_be_the_program(self):
+        run, _ = self.fake_run("4242\n")
+        s.check_front(4242, run, platform="win32")
+        run, _ = self.fake_run("99\n")
+        with self.assertRaisesRegex(RuntimeError, "not the front program"):
+            s.check_front(4242, run, platform="win32")
+
+    def test_the_program_is_brought_to_the_front_and_checked(self):
+        run, calls = self.fake_run("4242\n")
+        s.bring_to_front(4242, run, sleep=lambda t: None, platform="win32")
+        self.assertIn("Get-Process -Id 4242", calls[0])
+        self.assertEqual(len(calls), 2)
+
+    def test_a_failed_bring_to_front_says_so(self):
+        run, _ = self.fake_run("", code=1)
+        with self.assertRaisesRegex(RuntimeError, "could not be brought to the front"):
+            s.bring_to_front(4242, run, sleep=lambda t: None, platform="win32")
+
+    def test_the_capture_is_scaled_down_and_returned(self):
+        run, calls = self.fake_run(png=b"PNGDATA")
+        self.assertEqual(s.capture_windows((10.4, 20.6, 40, 30), 1.5, run), b"PNGDATA")
+        self.assertIn("$s = 1.5", calls[0])
+        self.assertIn("Bitmap 40, 30", calls[0])
+
+    def test_a_failed_capture_says_so(self):
+        run, _ = self.fake_run(code=1)
+        with self.assertRaisesRegex(RuntimeError, "capture failed"):
+            s.capture_windows((0, 0, 2, 2), 1, run)
 
 
 if __name__ == "__main__":
