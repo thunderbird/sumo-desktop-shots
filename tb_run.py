@@ -550,9 +550,15 @@ function words(el) {
   if (t && t.length < 80) out.push(t);
   return out;
 }
+const FIELDS = ['input', 'textarea', 'search-textbox', 'moz-input-search'];
 function fieldOf(el, doc) {
-  if (el.localName == 'label') el = el.control || doc.getElementById(el.htmlFor) || el;
-  return ['input', 'textarea', 'search-textbox'].includes(el.localName) || el.matches('[contenteditable]') ? el : null;
+  if (el.localName == 'label') {
+    // A label may point at an id that no element has (Add-ons Manager, 162: a moz-input-search
+    // with no id). Then the field is the first one next to the label.
+    el = el.control || doc.getElementById(el.htmlFor)
+      || (el.parentElement && el.parentElement.querySelector(FIELDS.join(','))) || el;
+  }
+  return FIELDS.includes(el.localName) || el.matches('[contenteditable]') ? el : null;
 }
 function menuOk(el) {
   let m = el.parentElement;
@@ -571,7 +577,7 @@ function matches(el) {
 // one is used, so the same file picks the same element each time.
 const found = [];
 for (const { doc, ox, oy } of documents()) {
-  const kinds = role == 'click' ? CLICKABLE : role == 'field' ? 'label, input, textarea, search-textbox' : 'menuitem, menu';
+  const kinds = role == 'click' ? CLICKABLE : role == 'field' ? 'label, input, textarea, search-textbox, moz-input-search' : 'menuitem, menu';
   for (const el of doc.querySelectorAll(`[data-l10n-id], ${kinds}`)) {
     if (!matches(el)) continue;
     const t = target(el, doc);

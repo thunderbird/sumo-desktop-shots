@@ -805,5 +805,39 @@ class CommandTests(unittest.TestCase):
         self.assertIn("10 screenshots", out.getvalue())
 
 
+
+class FieldLookupTests(unittest.TestCase):
+    """The field part of LOCATE_JS, run in node with small stand-ins for page elements."""
+
+    def field_of(self, label_has_control, sibling):
+        import json
+        import shutil
+        import subprocess
+        if not shutil.which("node"):
+            self.skipTest("node is not installed")
+        start = tb_run.LOCATE_JS.index("const FIELDS")
+        code = tb_run.LOCATE_JS[start:tb_run.LOCATE_JS.index("function target")]
+        script = code + """
+const mk = (name) => ({ localName: name, matches: () => false });
+const next = mk(%s);
+const label = { localName: 'label', htmlFor: 'search-addons', control: %s,
+                parentElement: { querySelector: () => next } };
+const doc = { getElementById: () => null };
+const got = fieldOf(label, doc);
+console.log(JSON.stringify(got === null ? null : got.localName));
+""" % (json.dumps(sibling), "mk('input')" if label_has_control else "null")
+        done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+        return json.loads(done.stdout)
+
+    def test_a_label_with_no_matching_id_finds_the_moz_input_search_next_to_it(self):
+        self.assertEqual(self.field_of(False, "moz-input-search"), "moz-input-search")
+
+    def test_a_label_that_has_a_control_still_uses_it(self):
+        self.assertEqual(self.field_of(True, "moz-input-search"), "input")
+
+    def test_a_label_next_to_a_button_is_not_a_field(self):
+        self.assertIsNone(self.field_of(False, "button"))
+
+
 if __name__ == "__main__":
     unittest.main()
