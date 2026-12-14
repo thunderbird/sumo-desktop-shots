@@ -146,8 +146,10 @@ RELEASE_REPO = "thunderbird/sumo-desktop-shots"
 REPO = os.path.dirname(os.path.abspath(__file__))
 # The signed-in profile for --account real (#40). /.auth/ is gitignored.
 ACCOUNT_PROFILE = os.path.join(REPO, ".auth", "thunderbird-profile")
-# Not copied: a copy must not look locked, and caches are rebuilt.
-NOT_COPIED = {"lock", ".parentlock", "parent.lock", "cache2", "startupCache", "crashes", "minidumps"}
+# Not copied: a copy must not look locked, and caches are rebuilt. The saved tabs are left
+# out too: a tab that was open when someone signed in would be in every picture (#22).
+NOT_COPIED = {"lock", ".parentlock", "parent.lock", "cache2", "startupCache", "crashes", "minidumps",
+              "session.json", "session.json.backup"}
 
 # The dialogs that Settings opens, searched after its panes. Proxy and
 # offline settings, for example, are only in these.
