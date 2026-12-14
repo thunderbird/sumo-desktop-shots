@@ -157,12 +157,12 @@ class Prefs(unittest.TestCase):
 class RealAccount(unittest.TestCase):
     """--account real (#40): a copy of the signed-in profile, never the profile."""
 
-    def test_the_copy_leaves_out_locks_and_caches(self):
+    def test_the_copy_leaves_out_locks_caches_and_saved_tabs(self):
         src = tempfile.mkdtemp()
         dst = os.path.join(tempfile.mkdtemp(), "copy")
         self.addCleanup(lambda: [__import__("shutil").rmtree(d, ignore_errors=True)
                                  for d in (src, os.path.dirname(dst))])
-        for name in ("prefs.js", "logins.json", "key4.db", ".parentlock", "lock"):
+        for name in ("prefs.js", "logins.json", "key4.db", ".parentlock", "lock", "session.json"):
             open(os.path.join(src, name), "w").close()
         os.makedirs(os.path.join(src, "cache2", "entries"))
         os.makedirs(os.path.join(src, "ImapMail", "example"))
