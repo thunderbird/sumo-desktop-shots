@@ -140,11 +140,11 @@ def read_source(options, run=subprocess.run):
             return f.read()
     if chosen[0] == "--issue":
         done = run(["gh", "api", issue_api_path(options["--issue"]), "--jq", ".body"],
-                   capture_output=True, text=True, check=False)
+                   capture_output=True, text=True, encoding="utf-8", check=False)
         if done.returncode != 0:
             raise ValueError(f"gh could not read the issue: {done.stderr.strip()}")
         return done.stdout
-    done = run(clipboard_command(), capture_output=True, text=True, check=False)
+    done = run(clipboard_command(), capture_output=True, text=True, encoding="utf-8", check=False)
     if done.returncode != 0:
         raise ValueError(f"could not read the clipboard: {done.stderr.strip()}")
     return done.stdout
@@ -191,4 +191,6 @@ def main(argv=None, run=subprocess.run, say=print):
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):  # a Windows console is not UTF-8 (#22)
+        stream.reconfigure(encoding="utf-8", errors="replace")
     main()

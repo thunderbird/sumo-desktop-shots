@@ -119,27 +119,27 @@ def publish_release(tag, title, files, run=subprocess.run, repo=tb_shot.RELEASE_
     """Make the release `tag` with `files` as assets. If it exists, delete the old pictures and
     upload the new files, so that a second run replaces the first."""
     seen = run(["gh", "release", "view", tag, "--repo", repo, "--json", "assets", "--jq", "[.assets[].name] | join(\"\\n\")"],
-               capture_output=True, text=True, check=False)
+               capture_output=True, text=True, encoding="utf-8", check=False)
     paths = [path for path, _ in files]
     if seen.returncode == 0:
         keep = {name for _, name in files}
         for old in seen.stdout.split():
             if old.endswith(".png") and old not in keep:
                 done = run(["gh", "release", "delete-asset", tag, old, "--repo", repo, "--yes"],
-                           capture_output=True, text=True, check=False)
+                           capture_output=True, text=True, encoding="utf-8", check=False)
                 if done.returncode != 0:
                     raise RuntimeError(f"gh could not delete {old}: {done.stderr.strip()}")
         command = ["gh", "release", "upload", tag, *paths, "--repo", repo, "--clobber"]
     else:
         command = ["gh", "release", "create", tag, *paths, "--repo", repo, "--title", title, "--notes", notes]
-    done = run(command, capture_output=True, text=True, check=False)
+    done = run(command, capture_output=True, text=True, encoding="utf-8", check=False)
     if done.returncode != 0:
         raise RuntimeError(f"gh could not make the release {tag}: {done.stderr.strip()}")
 
 
 def post_comment(repo, number, body, run=subprocess.run):
     done = run(["gh", "issue", "comment", str(number), "--repo", repo, "--body", body],
-               capture_output=True, text=True, check=False)
+               capture_output=True, text=True, encoding="utf-8", check=False)
     if done.returncode != 0:
         raise RuntimeError(f"gh could not post the comment: {done.stderr.strip()}")
     return done.stdout.strip()
@@ -228,7 +228,7 @@ def main(argv=None, run=subprocess.run, say=print, runner=None):
             tag = release_tag(repo, number, title, locale)
             flag = "" if locale == "en-US" else f" --locale {locale}"
             results.append({"locale": locale, "tag": tag, "files": files, "before": pick(last_before), "after": pick(last_after),
-                            "command": f"uv run tb_run.py run --app Thunderbird.app --out shots{flag} {os.path.basename(path)}"})
+                            "command": f"uv run tb_run.py run --app APP --out shots{flag} {os.path.basename(path)}"})
         body = comment_text(source, title, text, version, results, last_step_text(feature))
         if "--dry-run" in options:
             say("--dry-run: no release made, nothing posted. The comment would be:\n")
@@ -247,4 +247,6 @@ def main(argv=None, run=subprocess.run, say=print, runner=None):
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):  # a Windows console is not UTF-8 (#22)
+        stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())
