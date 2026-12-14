@@ -66,9 +66,9 @@ class Names(unittest.TestCase):
 class CommentText(unittest.TestCase):
     def test_the_comment_has_the_file_the_releases_and_the_last_pictures(self):
         results = [{"locale": "en-US", "tag": "t-1", "before": "en-US-03-b-aaaa1111.png", "after": "en-US-03-a-bbbb2222.png",
-                    "command": "uv run tb_run.py run --app Thunderbird.app --out shots x.feature"},
+                    "command": "uv run tb_run.py run --app APP --out shots x.feature"},
                    {"locale": "de", "tag": "t-1-de", "before": "de-03-b-cccc3333.png", "after": "de-03-a-dddd4444.png",
-                    "command": "uv run tb_run.py run --app Thunderbird.app --out shots --locale de x.feature"}]
+                    "command": "uv run tb_run.py run --app APP --out shots --locale de x.feature"}]
         text = k.comment_text(URL, "Folder Pane Views", "Feature: F\n", "161.0", results, "Click {menu Folders}")
         self.assertIn(URL, text)
         self.assertIn("```gherkin\nFeature: F\n```", text)
