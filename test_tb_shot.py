@@ -182,6 +182,14 @@ class RealAccount(unittest.TestCase):
                       tb_shot.user_js(2829, version="153.6.0").splitlines())
         self.assertNotIn("mailnews.start_page_override.mstone", tb_shot.user_js(2829))
 
+    def test_the_add_ons_search_has_a_real_address_not_marionettes_dummy(self):
+        # With the dummy, a search in the Add-ons Manager threw and opened no tab.
+        for kw in ({}, {"offline": False}):
+            line = [l for l in tb_shot.user_js(2829, **kw).splitlines()
+                    if "getAddons.search.browseURL" in l][0]
+            self.assertIn("https://addons.thunderbird.net/%LOCALE%/%APP%/search/?q=%TERMS%", line)
+            self.assertNotIn("dummy", line)
+
     def test_the_system_address_books_stay_out_of_the_shots(self):
         # The Mac OS X address book would list the contacts of whoever runs the tool (#8).
         for kw in ({}, {"offline": False}):

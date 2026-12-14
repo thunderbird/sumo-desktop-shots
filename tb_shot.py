@@ -296,6 +296,11 @@ def user_js(port, offline=True, version=None, extra=None):
         "mail.provider.suppress_dialog_on_startup": True,
         "mail.spotlight.firstRunDone": True,
         "mailnews.start_page.enabled": False,
+        # Marionette sets this to a dummy address ("http://%(server)s/extensions-dummy/..."),
+        # so the search in the Add-ons Manager threw and opened no tab. This is
+        # Thunderbird's own value.
+        "extensions.getAddons.search.browseURL":
+            "https://addons.thunderbird.net/%LOCALE%/%APP%/search/?q=%TERMS%&appver=%VERSION%&platform=%OS%",
         # -1 is how Thunderbird marks a deleted system address book. Without it,
         # the Mac OS X address book lists the contacts of the person who runs
         # the tool, and they show up in the screenshots (#8).
