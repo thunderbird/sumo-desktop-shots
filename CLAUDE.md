@@ -33,10 +33,15 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
     screen (macOS only, #13, #14). It needs the Screen Recording and Accessibility permissions for the terminal.
     Thunderbird must be the front program, and it is put there once before the first menu opens, because a
     change of the front program closes a menu. If another program is in front, no picture is taken.
+  - Do not bring another program to the front while a run goes, Firefox least of all: a click, a
+    notification, or a script that opens Firefox (`sumo_gallery.py`) closes the open menu. There is no
+    way to keep a menu open then. The run stops at once when it sees the menu gone, and it starts the
+    scenario again, once. If the menu closes again, the run stops. Wait for the run to end, then start the
+    next one.
 - Tests (they run in CI and need no Thunderbird):
   - `uv run python test_tb_shot.py` (85)
   - `uv run python test_walk.py` (39)
-  - `uv run python test_tb_run.py` (95)
+  - `uv run python test_tb_run.py` (97)
   - `uv run python test_tb_record.py` (22)
   - `uv run python test_md_to_feature.py` (23)
   - `uv run python test_tb_screen.py` (25)

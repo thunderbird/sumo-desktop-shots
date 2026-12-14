@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import types
 import unittest
 import unittest.mock
@@ -595,6 +596,34 @@ class WebButtonTests(unittest.TestCase):
         runner.wait_for_popup()
         self.assertEqual(asked, [tb_run.POPUP_JS] * 3)
 
+    def test_the_add_to_thunderbird_button_is_found_in_any_language_by_its_selector(self):
+        import shutil
+        import subprocess
+        if not shutil.which("node"):
+            self.skipTest("node is not installed")
+        self.assertEqual(tb_run.WEB_BUTTONS["add to thunderbird"], "a.button.add")
+        runner, calls = self.runner(self.WEB)
+        runner.locate_web("+ Add to Thunderbird")
+        script = calls["js_async"][0][1]
+        self.assertIn('"a.button.add"', script)  # the selector goes to the page script
+        # The page script finds a German button by the selector, not by its text.
+        german = tb_run.WEB_FRAME_SCRIPT % {"text": json.dumps("+ Add to Thunderbird"), "name": '"m"',
+                                            "known": json.dumps("a.button.add")}
+        js = """
+const sent = [];
+const sendAsyncMessage = (n, d) => sent.push(d);
+const row = { localName: 'body' };
+const mk = (text, match) => ({ textContent: text, getAttribute: () => null, value: undefined, scrollIntoView() {},
+                              matches: (sel) => match && sel == 'a.button.add', parentElement: row,
+                              getBoundingClientRect: () => ({ x: 4, y: 5, width: 9, height: 6 }) });
+const content = { document: { querySelectorAll: () => [mk('Mehr', false), mk('Zu Thunderbird hinzufügen', true)] }, devicePixelRatio: 2 };
+""" + german + """
+console.log(JSON.stringify(sent));
+"""
+        done = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True)
+        got = json.loads(done.stdout)
+        self.assertEqual((got[0]["x"], got[0]["matches"]), (4, 1))
+
     def test_a_row_wider_than_a_picture_zooms_the_page_out_once(self):
         wide = dict(self.WEB, pane={"x": 399, "y": 400, "width": 722, "height": 103})
         fits = dict(self.WEB, pane={"x": 399, "y": 400, "width": 578, "height": 83})
@@ -626,7 +655,7 @@ class WebButtonTests(unittest.TestCase):
         import subprocess
         if not shutil.which("node"):
             self.skipTest("node is not installed")
-        script = tb_run.WEB_FRAME_SCRIPT % {"text": json.dumps("+ Add  to Thunderbird"), "name": '"m"'}
+        script = tb_run.WEB_FRAME_SCRIPT % {"text": json.dumps("+ Add  to Thunderbird"), "name": '"m"', "known": "null"}
         js = """
 const sent = [];
 const sendAsyncMessage = (n, d) => sent.push(d);
@@ -738,6 +767,23 @@ class MenuClosedTests(unittest.TestCase):
             runner.do(step, "a.png", "b.png")
         self.assertIn("front program", str(e.exception))
         self.assertEqual(calls, [tb_run.POPUP_JS])  # it did not search for the element for 10 seconds
+
+    def test_a_menu_that_closes_during_the_search_stops_the_search_at_once(self):
+        # The menu was open when the step began, and closed while it looked for its element.
+        answers = iter([{"x": 0, "y": 0, "scale": 1}, None])  # open at the start of the step, then gone
+
+        def js(script, *args):
+            if script == tb_run.POPUP_JS:
+                return next(answers)
+            return None  # the element is not there
+        tb = types.SimpleNamespace(m=types.SimpleNamespace(js=js, js_async=lambda *a: None))
+        runner = tb_run.Runner(tb, {"Quit": [("quit", None)]}, {}, "out", say=lambda m: None)
+        runner.menu_was_open = True
+        step = tb_run.Step(5, "click", ("Quit",), "I click {menu Quit}")
+        started = time.time()
+        with self.assertRaises(tb_run.MenuClosed):
+            runner.do(step, "a.png", "b.png")
+        self.assertLess(time.time() - started, 3)  # not the 10 seconds of the search
 
     def test_a_menu_that_is_still_open_is_no_problem(self):
         runner, calls = self.runner(True, {"x": 0, "y": 0, "scale": 1})

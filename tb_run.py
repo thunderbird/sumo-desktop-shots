@@ -614,13 +614,19 @@ return Object.assign({ x: ox + r.x, y: oy + r.y, width: r.width, height: r.heigh
 # the window cannot read it. A frame script runs in the page, and tells the window where the
 # element is. The text matches without its "+" (the page draws a plus with CSS), without case,
 # and with spaces in one piece. The answer is a place in the window, or null.
+# Buttons of addons.thunderbird.net, the page of every add-on. The page speaks the language of
+# Thunderbird ("Zu Thunderbird hinzufügen"), and no Thunderbird string has its text, so the
+# English text in a file leads to the CSS selector of the button.
+WEB_BUTTONS = {"add to thunderbird": "a.button.add"}
+
 WEB_FRAME_SCRIPT = """
 const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim().replace(/^\\+\\s*/, '').toLowerCase();
 const want = norm(%(text)s);
 const named = (e) => [e.textContent, e.getAttribute('aria-label'), e.getAttribute('title'), e.value]
   .filter(Boolean).map(norm);
+const known = %(known)s;  // a button that has the same CSS selector in every language
 const hits = [...content.document.querySelectorAll('a, button, [role=button], input[type=button], input[type=submit]')]
-  .filter((e) => named(e).includes(want))
+  .filter((e) => named(e).includes(want) || (known && e.matches(known)))
   .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
 if (!hits.length) {
   sendAsyncMessage(%(name)s, null);
@@ -941,6 +947,11 @@ class Runner:
                 web = self.locate_web(text)
                 if web:
                     return web
+            if self.menu_was_open and not self.tb.m.js(POPUP_JS):
+                # The menu of the last step closed while this step looked for its element. Stop at
+                # once, so that the scenario runs again, and not after 10 seconds of a useless search.
+                raise MenuClosed("the menu that the last step opened has closed. A change of the front program "
+                                 "(a click in another program, a notification) closes a menu")
             time.sleep(0.25)
         if missing:
             raise LookupError(f"{missing}, and no button or link of the web page in the tab has that text")
@@ -952,7 +963,8 @@ class Runner:
         """A button or link of the web page in the tab that shows now: its place in the window, or None."""
         self.web_calls = getattr(self, "web_calls", 0) + 1
         name = f"tbrun:web{self.web_calls}"
-        script = WEB_FRAME_SCRIPT % {"text": json.dumps(text), "name": json.dumps(name)}
+        known = WEB_BUTTONS.get(re.sub(r"^\+\s*", "", " ".join(text.split())).lower())
+        script = WEB_FRAME_SCRIPT % {"text": json.dumps(text), "name": json.dumps(name), "known": json.dumps(known)}
         found = self.tb.m.js_async(WEB_JS, text, script, name)
         if found and not getattr(self, "web_zoomed", False):
             zoom = web_zoom_for(found["pane"]["width"], found.get("zoom", 1))
