@@ -19,6 +19,7 @@ where `tools/checklist/` held it. History is kept.
 | `tb_screen.py` | A screenshot of the screen, for a popup menu, which a window snapshot does not show (#8, #13, #14). macOS only so far. Draws the red outline on the saved picture. The runner leaves a picture that it cannot take in `NEEDS-HAND-MADE.txt`. Standard library only. |
 | `tour-items-*.tsv` | The items whose label ends with an ellipsis, per Thunderbird major version, by element ID. |
 | `test_tb_shot.py`, `test_walk.py`, `test_tb_run.py`, `test_tb_record.py`, `test_md_to_feature.py`, `test_tb_screen.py`, `test_kb_post.py`, `test_sumo_gallery.py`, `test_make_chrome_addon.py`, `addon/test/sumo.test.js` | Tests with a fake Marionette server and a fake GitHub. No Thunderbird needed. |
+| `docs/gherkin-vs-markdown.md` | A table: each step as a markdown list item and as a Gherkin step. |
 | `docs/firefox-mcp-screenshot-test.md` | Why firefox-mcp is only for exploring, not for tours (sumo-linter #63). |
 
 To upload the picture on the clipboard to the SUMO gallery (macOS), copy the picture, then run

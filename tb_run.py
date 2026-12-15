@@ -526,6 +526,10 @@ function documents() {
     found.push({ doc, ox, oy });
     if (depth > 4) return;
     for (const f of doc.querySelectorAll('browser, iframe')) {
+      // A browser or frame that is not shown (the panes of the other tabs) has no visible content.
+      // Tab panels are stacked in a grid, so the panes of the other tabs are laid out and shown
+      // under the selected one. Only the selected panel has the class deck-selected.
+      if (!isShown(f) || inUnselectedTab(f)) continue;
       let inner = null;
       try { inner = f.contentDocument; } catch (e) {}
       if (!inner || !inner.documentElement) continue;
@@ -536,11 +540,17 @@ function documents() {
   walk(document, 0, 0, 0);
   return found;
 }
+function inUnselectedTab(el) {
+  for (let e = el; e; e = e.parentElement) {
+    if (e.parentElement && e.parentElement.localName == 'tabpanels') return !e.classList.contains('deck-selected');
+  }
+  return false;
+}
 function isShown(el) {
   const w = el.ownerDocument.defaultView;
   if (!w || !el.getClientRects().length) return false;
   const cs = w.getComputedStyle(el);
-  return cs.visibility != 'hidden' && cs.display != 'none';
+  return cs.visibility == 'visible' && cs.display != 'none' && !inUnselectedTab(el);  // not hidden, not collapse
 }
 // The pane that holds an element: its nearest parent that is bigger than the element
 // and at least 200 pixels each way, such as the contact form around a Save button.
@@ -852,6 +862,7 @@ for (const { doc } of documents()) {
       if (v && v.trim()) { text = v.trim(); break; }
     }
     if (!text && el.childElementCount == 0) text = (el.textContent || '').trim().replace(/\\s+/g, ' ');
+    text = text.replace(/ \\([^)]*\\)$/, '');  // a shortcut at the end: "Show Cc Field (Cmd+Shift+C)"
     if (!text || text.length > 80 || seen.has(text)) continue;
     seen.add(text);
     const win = el.ownerDocument.defaultView;
