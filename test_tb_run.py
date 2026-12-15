@@ -459,6 +459,17 @@ class KeyTests(unittest.TestCase):
         box = {"x": 100, "y": 100, "width": 100, "height": 30}
         self.assertEqual(tb_run.crop_around(box, (1280, 800), pane=pane), {"x": 0, "y": 80, "width": 620, "height": 620})
 
+    def test_a_box_as_wide_as_the_picture_keeps_the_left_of_the_window(self):
+        # The Choose Folder list in Filter Rules (#30): 632 px wide, in a window 880 px wide.
+        box = {"x": 197, "y": 369, "width": 632, "height": 28}
+        self.assertEqual(tb_run.crop_around(box, (880, 800))["x"], 0)
+        pane = {"x": 12, "y": 340, "width": 830, "height": 200}
+        self.assertEqual(tb_run.crop_around(box, (880, 800), pane=pane)["x"], 12)
+
+    def test_a_narrow_box_is_still_centered(self):
+        box = {"x": 500, "y": 100, "width": 100, "height": 28}
+        self.assertEqual(tb_run.crop_around(box, (1280, 800))["x"], 240)
+
     def test_a_crop_starts_at_the_edge_of_a_big_pane_that_holds_the_box(self):
         # A form 995 px wide: a field near its start must not cut the left side of the form (#12).
         pane = {"x": 285, "y": 80, "width": 995, "height": 700}

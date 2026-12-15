@@ -879,6 +879,10 @@ def crop_start(box_start, box_size, pane_start, pane_size, window, size, margin=
             # The window edge would cut the crop. Start at the left of the pane or, if the
             # box and its outline need it, further right, so that the pane is cut as little as possible.
             start = max(pane_start, box_start + box_size + margin - size)
+    if box_size > size - 2 * margin and box_start < size / 2:
+        # A box as wide as the picture, such as the Choose Folder list in Filter Rules: it cannot be
+        # centered. Start at the left of the pane or the window, so that the label before it shows (#30).
+        start = pane_start if pane_start is not None else 0
     return round(min(max(start, 0), window - size))
 
 
@@ -1156,6 +1160,12 @@ class Runner:
         box = box if box and "width" in box else None
         window = self.window_size()
         crop = crop_around(box, window, pane=box and box.get("pane"))
+        if box and box.get("native"):
+            self.list_crop = crop  # the crop of the click that opens a drop-down list (#30)
+        elif box and box.get("popup") and getattr(self, "list_crop", None):
+            crop = self.list_crop  # an item in that list or its submenu: the same part of the window
+        else:
+            self.list_crop = None
         self.shot(before, crop, box)
         popup_before = bool(m.js(POPUP_JS))
         if box and (box.get("web") or box.get("native")):
