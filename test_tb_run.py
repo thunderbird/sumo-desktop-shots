@@ -250,6 +250,11 @@ class LabelTests(unittest.TestCase):
         labels = tb_run.read_labels(self.omni())
         self.assertEqual(tb_run.label_ids(labels, "New   Contact"), [("books-pane-create-contact-button", None)])
 
+    def test_a_field_label_that_ends_with_a_colon_matches_the_text_without_it(self):
+        labels = {"Filter name:": [("filter-editor-name", "value")], "Filter": [("other", None)]}
+        self.assertEqual(tb_run.label_ids(labels, "Filter name"), [("filter-editor-name", "value")])
+        self.assertEqual(tb_run.label_ids(labels, "Filter"), [("other", None)])  # the exact text comes first
+
     def test_a_missing_label_names_the_text(self):
         with self.assertRaisesRegex(LookupError, 'no Thunderbird string has the English text "Nope"'):
             tb_run.label_ids(tb_run.read_labels(self.omni()), "Nope")
@@ -776,7 +781,7 @@ class MenuClosedTests(unittest.TestCase):
             if script == tb_run.POPUP_JS:
                 return next(answers)
             return None  # the element is not there
-        tb = types.SimpleNamespace(m=types.SimpleNamespace(js=js, js_async=lambda *a: None))
+        tb = types.SimpleNamespace(m=types.SimpleNamespace(js=js, js_async=lambda *a: None, cmd=lambda *a, **k: ["main"]))
         runner = tb_run.Runner(tb, {"Quit": [("quit", None)]}, {}, "out", say=lambda m: None)
         runner.menu_was_open = True
         step = tb_run.Step(5, "click", ("Quit",), "I click {menu Quit}")
@@ -961,7 +966,7 @@ class CommandTests(unittest.TestCase):
 class FieldLookupTests(unittest.TestCase):
     """The field part of LOCATE_JS, run in node with small stand-ins for page elements."""
 
-    def field_of(self, label_has_control, sibling):
+    def field_of(self, label_has_control, sibling, control_is_id=False):
         import json
         import shutil
         import subprocess
@@ -974,10 +979,10 @@ const mk = (name) => ({ localName: name, matches: () => false });
 const next = mk(%s);
 const label = { localName: 'label', htmlFor: 'search-addons', control: %s,
                 parentElement: { querySelector: () => next } };
-const doc = { getElementById: () => null };
+const doc = { getElementById: (id) => id == 'filterName' ? mk('input') : null };
 const got = fieldOf(label, doc);
 console.log(JSON.stringify(got === null ? null : got.localName));
-""" % (json.dumps(sibling), "mk('input')" if label_has_control else "null")
+""" % (json.dumps(sibling), "'filterName'" if control_is_id else "mk('input')" if label_has_control else "null")
         done = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
         return json.loads(done.stdout)
 
@@ -987,8 +992,52 @@ console.log(JSON.stringify(got === null ? null : got.localName));
     def test_a_label_that_has_a_control_still_uses_it(self):
         self.assertEqual(self.field_of(True, "moz-input-search"), "input")
 
+    def test_a_xul_label_has_the_id_of_its_field_as_control(self):
+        self.assertEqual(self.field_of(True, "button", control_is_id=True), "input")
+
     def test_a_label_next_to_a_button_is_not_a_field(self):
         self.assertIsNone(self.field_of(False, "button"))
+
+
+class SecondWindowTests(unittest.TestCase):
+    """A step that opens a window: the next steps work in it, and go back when it closes (#29)."""
+
+    def runner(self, handle_lists):
+        sent, lists = [], iter(handle_lists)
+        last = [handle_lists[0]]
+
+        def cmd(name, params=None):
+            sent.append((name, params))
+            if name == "WebDriver:GetWindowHandles":
+                last[0] = next(lists, last[0])
+                return last[0]
+        tb = types.SimpleNamespace(m=types.SimpleNamespace(cmd=cmd, js=lambda *a: True),
+                                   wait_for=lambda *a, **k: True)
+        said = []
+        return tb_run.Runner(tb, {}, {}, "out", say=said.append, settle=0), sent, said
+
+    def switches(self, sent):
+        return [p["handle"] for n, p in sent if n == "WebDriver:SwitchToWindow"]
+
+    def test_a_new_window_becomes_the_current_window(self):
+        runner, sent, said = self.runner([["main"], ["main", "filters"]])
+        runner.remember_windows()
+        self.assertTrue(runner.follow_windows(timeout=5))
+        self.assertEqual(self.switches(sent), ["filters"])
+        self.assertTrue(any("opened a window" in line for line in said))
+
+    def test_no_new_window_changes_nothing(self):
+        runner, sent, _ = self.runner([["main"]])
+        self.assertFalse(runner.follow_windows(timeout=0))
+        self.assertEqual(self.switches(sent), [])
+
+    def test_a_closed_window_goes_back_to_the_one_before(self):
+        runner, sent, said = self.runner([["main"], ["main", "filters"], ["main"]])
+        runner.remember_windows()
+        runner.follow_windows(timeout=5)
+        self.assertTrue(runner.follow_windows(timeout=0))
+        self.assertEqual(self.switches(sent), ["filters", "main"])
+        self.assertTrue(any("window closed" in line for line in said))
 
 
 if __name__ == "__main__":

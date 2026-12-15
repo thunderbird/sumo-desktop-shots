@@ -19,8 +19,10 @@ DIR/FEATURE/LOCALE. The "before" shot outlines the element that the step uses.
 Both shots show the same part of the window, so they compare side by side.
 
 The profile in the first step is the folder .auth/NAME. The name "temporary"
-is a new empty profile with a dummy account, with no sign-in. Only the main
-window is supported so far (#8).
+is a new empty profile with a dummy account, with no sign-in. A step that opens a window
+(Tools > Message Filters, then New...) makes that window the current one: the next steps work
+in it, and go back to the window before when it closes (#29). The "after" picture of the step
+that opens a window shows the top left of the new window.
 
 `--locale de` downloads the language pack of the app's version from ftp.mozilla.org
 into .cache/, and starts Thunderbird in German. It needs an app that accepts an
@@ -368,7 +370,9 @@ def read_labels(omni, prefix="localization/en-US/"):
 
 def label_ids(labels, text):
     """The string IDs that have the English `text`. Raises LookupError if none do."""
-    ids = labels.get(" ".join(text.split()))
+    plain = " ".join(text.split())
+    # The label of a field ends with a colon ("Filter name:"), and an article leaves it out (#29).
+    ids = labels.get(plain) or labels.get(plain + ":")
     if not ids:
         raise LookupError(f'no Thunderbird string has the English text "{text}"')
     return ids
@@ -493,6 +497,7 @@ def language_pack(version, locale, cache=CACHE, fetch=urllib.request.urlopen, sa
 # --- Running the steps in Thunderbird ------------------------------------------
 
 TEMPORARY = "temporary"
+WINDOW_READY_JS = tb_shot.WINDOW_READY_JS
 WINDOW = (1280, 800)  # wide enough for the address book editor; the shots are at most 620 px
 
 # Shared by the scripts below. Each document of the main window is searched:
@@ -560,7 +565,9 @@ function fieldOf(el, doc) {
   if (el.localName == 'label') {
     // A label may point at an id that no element has (Add-ons Manager, 162: a moz-input-search
     // with no id). Then the field is the first one next to the label.
-    el = el.control || doc.getElementById(el.htmlFor)
+    // A XUL label (the Filter Rules window) has a control that is the id, a string (#29).
+    const c = el.control;
+    el = (c && typeof c == 'object' ? c : null) || doc.getElementById(typeof c == 'string' ? c : el.htmlFor)
       || (el.parentElement && el.parentElement.querySelector(FIELDS.join(','))) || el;
   }
   return FIELDS.includes(el.localName) || el.matches('[contenteditable]') ? el : null;
@@ -571,7 +578,14 @@ function menuOk(el) {
   return m && menus.has(m.getAttribute('data-l10n-id'));
 }
 function target(el, doc) {
-  if (role == 'click') return el.closest(CLICKABLE);
+  if (role == 'click') {
+    const t = el.closest(CLICKABLE);
+    // A split button (type menu, such as New... in Message Filters): a click on the whole button
+    // opens its list. The button inside it is the part that a person clicks (#29).
+    const inner = t && t.localName == 'toolbarbutton' && /^menu/.test(t.getAttribute('type') || '')
+      && t.querySelector(':scope > toolbarbutton');
+    return inner || t;
+  }
   if (role == 'field') return fieldOf(el, doc);
   return menuOk(el) ? el : null;
 }
@@ -923,6 +937,7 @@ class Runner:
         self.tb, self.labels, self.strings, self.out, self.say, self.settle = tb, labels, strings, out, say, settle
         self.needs_hand = []  # pictures with a popup menu that the window snapshot cannot show
         self.menu_was_open = False  # a popup menu was open when the last step ended
+        self.windows = None  # the window handles in the order they opened; the last one is the current window (#29)
 
     def locate(self, text, role="click", menu=None):
         missing = None
@@ -1061,11 +1076,49 @@ class Runner:
     def window_size(self):
         return self.tb.m.js("return [window.innerWidth, window.innerHeight]")
 
+    def remember_windows(self):
+        """The windows that are open now, before a step can open another."""
+        if self.windows is None:
+            self.windows = list(self.tb.m.cmd("WebDriver:GetWindowHandles"))
+
+    def follow_windows(self, timeout=3):
+        """Do the next steps in the window that the last step opened, such as Message Filters, and
+        go back to the one before when it closes (#29). Waits `timeout` seconds for a new window,
+        and goes on if none comes. A command in the old window fails while a prompt window is open,
+        so this comes before any other command."""
+        m = self.tb.m
+        if self.windows is None:
+            self.remember_windows()
+        deadline = time.time() + timeout
+        while True:
+            now = list(m.cmd("WebDriver:GetWindowHandles"))
+            new = [h for h in now if h not in self.windows]
+            gone = [h for h in self.windows if h not in now]
+            if new or time.time() >= deadline:
+                break
+            if gone:
+                timeout = 0  # a window closed: no new one is awaited
+            time.sleep(0.2)
+        self.windows = [h for h in self.windows if h in now] + new
+        if not self.windows:
+            return False
+        if new or gone:
+            m.cmd("WebDriver:SwitchToWindow", {"handle": self.windows[-1]})
+            if new:
+                self.tb.wait_for(WINDOW_READY_JS, timeout=10)
+                time.sleep(self.settle)
+                self.say("  note: this step opened a window. The next steps work in it")
+            else:
+                self.say("  note: a window closed. The next steps work in the one before")
+            return True
+        return False
+
     def do(self, step, before, after):
         kind, args, m = step.kind, step.args, self.tb.m
         if self.menu_was_open and not m.js(POPUP_JS):
             raise MenuClosed("the menu that the last step opened has closed. A change of the front program "
                              "(a click in another program, a notification) closes a menu")
+        self.remember_windows()
         if kind == "click":
             box = self.locate(args[0])
         elif kind == "folder":
@@ -1097,6 +1150,11 @@ class Runner:
         else:
             m.js(CHOOSE_JS)
         time.sleep(self.settle)
+        if self.follow_windows(timeout=12 if kind in ("click", "folder", "choose") else 0):
+            # The next picture is of another window: its top left, at most 620 pixels each way.
+            self.shot(after, crop_around({"x": 0, "y": 0, "width": 1, "height": 1}, self.window_size()), None)
+            self.menu_was_open = False
+            return
         # If the element has gone (a Save button after the form closes), its old place
         # is empty. Show the top of its pane, where the result is.
         if box and box.get("pane") and m.js(GONE_JS):
