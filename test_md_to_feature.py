@@ -213,5 +213,18 @@ class Main(unittest.TestCase):
         self.assertEqual(said, [f"wrote {self.out}: 1 steps, 1 items to fix by hand (search for TODO)"])
 
 
+
+class OneListTests(unittest.TestCase):
+    """One list in one file or comment, not more (#32)."""
+
+    def test_two_lists_are_an_error(self):
+        with self.assertRaises(ValueError) as e:
+            m.items("Filter 1\n1. Click {button A}\n2. Click {button B}\n\nFilter 2\n1. Click {button C}\n")
+        self.assertIn("more than one", str(e.exception))
+
+    def test_one_list_is_fine(self):
+        self.assertEqual(m.items("Title\n1. Click {button A}\n2. Click {button B}\n"),
+                         ["Click {button A}", "Click {button B}"])
+
 if __name__ == "__main__":
     unittest.main()

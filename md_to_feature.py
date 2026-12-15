@@ -15,7 +15,8 @@
     uv run md_to_feature.py --clipboard --out FILE.feature
 
 The list comes from a markdown file, from a GitHub issue or one comment of it (through
-`gh`), or from the clipboard. Only the numbered items count. Other text is ignored.
+`gh`), or from the clipboard. Only the numbered items count. Other text is ignored. There must be one list only:
+a second list (the numbers start again at 1) is an error.
 Write each item as a short sentence that uses the markup of SUMO articles:
 
     1. Click {button Address Book}.
@@ -43,7 +44,7 @@ import sys
 
 import tb_run
 
-ITEM = re.compile(r"^\s*\d+[.)]\s+(\S.*?)\s*$")
+ITEM = re.compile(r"^\s*(\d+)[.)]\s+(\S.*?)\s*$")
 QUOTED = r'"(?:[^"\\]|\\.)*"'
 MARKUP = r"\{(?:button|menu|pref|key|folder) [^{}]*\}"
 TOKEN = rf"(?:{MARKUP}|{QUOTED})"
@@ -64,7 +65,11 @@ def items(markdown):
     for line in markdown.splitlines():
         m = ITEM.match(line)
         if m:
-            text = m.group(1).replace("`", "").replace("**", "").replace("__", "")
+            if found and int(m.group(1)) == 1:
+                # One list in one file or comment: a second list would run as a part of the first.
+                raise ValueError("more than one numbered list (the numbers start again at 1): "
+                                 "put each list in a file or a comment of its own")
+            text = m.group(2).replace("`", "").replace("**", "").replace("__", "")
             text = re.sub(r"^(?:then|now|next)[,\s]+", "", text, flags=re.I).rstrip(" .:;")
             found.append(text)
     return found
