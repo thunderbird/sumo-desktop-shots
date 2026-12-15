@@ -11,6 +11,12 @@
 
     uv run tb_run.py check FILE.feature...
     uv run tb_run.py run --app APP --out DIR [--locale en-US] [--hide-others] FILE.feature...
+    uv run tb_run.py inspect --app APP FILE.feature [--after N]
+
+`inspect` runs the first N steps of a file (all of them with no --after) and then lists every name
+in the current window, the element, and whether a step can click it or type in it. A name that looks
+clickable (a click handler, a pointer) and is not found is marked. Use it to write a checklist with no
+trial and error (#32).
 
 `check` reads each file, reports the first mistake with its line number, and
 prints the screenshots that a run would make. `run` starts Thunderbird for each
@@ -586,6 +592,14 @@ function menuOk(el) {
   while (m && m.localName != 'menu') m = m.parentElement;
   return m && menus.has(m.getAttribute('data-l10n-id'));
 }
+function pointerTarget(el) {
+  for (let e = el, depth = 0; e && depth < 3; e = e.parentElement, depth++) {
+    const win = e.ownerDocument.defaultView;
+    if (e.hasAttribute('onclick') || ['link', 'button'].includes(e.getAttribute('role'))
+        || (win && win.getComputedStyle(e).cursor == 'pointer')) return e;
+  }
+  return null;
+}
 function target(el, doc) {
   if (role == 'click') {
     const t = el.closest(CLICKABLE);
@@ -603,7 +617,9 @@ function target(el, doc) {
     }
     // A submenu in an open popup (Local Folders in the folder list) is a menu, not a menuitem.
     const open = el.localName == 'menu' && el.parentElement && el.parentElement.state == 'open' ? el : null;
-    return inner || open || t;
+    // Anything else that a person can click: a link or a label with a click handler, or one that the
+    // pointer shows as clickable (See execution order in Filter Rules). Found in advance, not by trial (#32).
+    return inner || open || t || pointerTarget(el);
   }
   if (role == 'field') return fieldOf(el, doc);
   return menuOk(el) ? el : null;
@@ -615,7 +631,7 @@ function matches(el) {
 // one is used, so the same file picks the same element each time.
 const found = [];
 for (const { doc, ox, oy } of documents()) {
-  const kinds = role == 'click' ? CLICKABLE + ', menu' : role == 'field' ? 'label, input, textarea, search-textbox, moz-input-search' : 'menuitem, menu';
+  const kinds = role == 'click' ? CLICKABLE + ', menu, [onclick], [role=link]' : role == 'field' ? 'label, input, textarea, search-textbox, moz-input-search' : 'menuitem, menu';
   for (const el of doc.querySelectorAll(`[data-l10n-id], ${kinds}`)) {
     if (!matches(el)) continue;
     const t = target(el, doc);
@@ -816,6 +832,32 @@ for (const p of document.querySelectorAll('panel, menupopup')) {
   const r = p.getBoundingClientRect();
   out.popups.push({ x: p.screenX - window.mozInnerScreenX, y: p.screenY - window.mozInnerScreenY,
                     width: r.width, height: r.height });
+}
+return out;
+"""
+
+# Every name in the current window that a step could use, for `tb_run.py inspect` (#32): shown elements
+# with a short text of their own. Items of a closed popup are left out. "pointer" is true for an element
+# that the pointer shows as clickable, or that has a click handler.
+INSPECT_JS = DOCS_JS + """
+const out = [], seen = new Set();
+for (const { doc } of documents()) {
+  for (const el of doc.querySelectorAll('*')) {
+    if (!isShown(el)) continue;
+    const popup = el.closest('menupopup, panel');
+    if (popup && popup.state != 'open') continue;
+    let text = '';
+    for (const a of ['label', 'value', 'aria-label', 'title', 'placeholder', 'alt']) {
+      const v = el.getAttribute && el.getAttribute(a);
+      if (v && v.trim()) { text = v.trim(); break; }
+    }
+    if (!text && el.childElementCount == 0) text = (el.textContent || '').trim().replace(/\\s+/g, ' ');
+    if (!text || text.length > 80 || seen.has(text)) continue;
+    seen.add(text);
+    const win = el.ownerDocument.defaultView;
+    out.push({ text, tag: el.localName, id: el.id || '', cls: String(el.className || '').slice(0, 30),
+               pointer: el.hasAttribute('onclick') || !!(win && win.getComputedStyle(el).cursor == 'pointer') });
+  }
 }
 return out;
 """
@@ -1264,15 +1306,10 @@ class Runner:
         else:
             m.js(CHOOSE_JS)
         time.sleep(self.settle)
-        # First a short look at the list of windows, with no question to the old window: while a prompt
-        # window is open, every question to the old window waits for ever (#29, #31). Then, if no menu is
-        # open (no window opens while a menu is open), wait a little longer for a window that is slow to
-        # open. A window opened in 0.8 s on 2026-12-14, so 3.5 s in all is enough, and a click that
-        # opens nothing costs 3.5 s, not 12.
-        clicks = kind in ("click", "folder", "choose")
-        changed = self.follow_windows(timeout=1.5 if clicks else 0)
-        if not changed and clicks and not self.popup_open():
-            changed = self.follow_windows(timeout=2)
+        # A short look at the list of windows, with no question to the old window: while a prompt window
+        # is open, every question to the old window waits for ever (#29, #31). A window opened in 0.8 s on
+        # 2026-12-14, so 1.5 s is enough. A click that opens nothing costs 1.5 s.
+        changed = self.follow_windows(timeout=1.5 if kind in ("click", "folder", "choose") else 0)
         if changed:
             # The next picture is of another window: all of it, scaled to fit 620 pixels each way.
             self.window_shot(after)
@@ -1421,10 +1458,75 @@ def run_command(args):
     return 0
 
 
+def inspect_lines(runner, items):
+    """The lines of the report of `inspect`: for each name in the window, whether a step can click it or
+    type in it. `items` is from INSPECT_JS. A name that looks clickable and is not found is marked."""
+    lines = []
+    for item in items:
+        text = item["text"]
+        how = []
+        for role in ("click", "field"):
+            try:
+                found = runner.tb.m.js(LOCATE_JS, [], role, None, [text], 1)
+            except RuntimeError:
+                found = None
+            if found:
+                how.append(role)
+        kind = f"{item['tag']}{'.' + item['cls'].split()[0] if item['cls'] else ''}{'#' + item['id'] if item['id'] else ''}"
+        if how:
+            lines.append(f"  {text!r:50.50}  {kind:34.34}  {' and '.join(how)}")
+        elif item["pointer"]:
+            lines.append(f"  {text!r:50.50}  {kind:34.34}  LOOKS CLICKABLE, NOT FOUND")
+    return lines
+
+
+def inspect_command(args):
+    """`inspect --app APP FILE.feature [--after N]`: run the first N steps (all, with no --after), then list
+    the names in the current window and how a step finds each. For writing a checklist: see what is
+    there, with no trial and error (#32)."""
+    options, files, it = {}, [], iter(args)
+    for a in it:
+        if a in ("--app", "--after"):
+            options[a] = next(it, None)
+        elif a != "--hide-others":
+            files.append(a)
+    if len(files) != 1 or not options.get("--app"):
+        sys.exit(__doc__)
+    try:
+        feature = read_feature(files[0])
+        app = options["--app"]
+        labels = read_labels(omni_of(app))
+        strings = read_strings(omni_of(app), "en-US")
+        steps = feature.scenarios[0].steps
+        count = int(options["--after"]) if options.get("--after") else len(steps) - 1
+        tb = tb_shot.Thunderbird(app, account_profile=profile_folder(steps[0].args[0]))
+        out = tempfile.mkdtemp(prefix="tb-inspect-")
+        try:
+            tb.m.cmd("WebDriver:SetWindowRect", {"width": WINDOW[0], "height": WINDOW[1]})
+            if tb_screen.capture_available():
+                tb_screen.bring_to_front(tb.proc.pid)
+            runner = Runner(tb, labels, strings, out, say=lambda m: None)
+            for number, step in enumerate(steps[1:1 + count]):
+                print(f" {step.text}")
+                runner.do(step, os.path.join(out, f"{number}b.png"), os.path.join(out, f"{number}a.png"))
+            print(f"The window now ({len(steps) - 1 if not options.get('--after') else count} steps done). "
+                  "A name, the element, and how a step finds it:")
+            print("\n".join(inspect_lines(runner, tb.m.js(INSPECT_JS))))
+        finally:
+            tb.quit()
+            shutil.rmtree(out, ignore_errors=True)
+    except (FeatureError, RuntimeError, LookupError, OSError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     if args and args[0] == "run":
         return run_command(args[1:])
+    if args and args[0] == "inspect":
+        return inspect_command(args[1:])
     if len(args) < 2 or args[0] != "check":
         sys.exit(__doc__)
     failed = False

@@ -1147,10 +1147,11 @@ class NthMatchTests(unittest.TestCase):
     def test_a_text_link_counts_as_clickable(self):
         self.assertIn(".text-link", tb_run.LOCATE_JS)  # See execution order in Filter Rules (#31)
 
-    def test_a_click_that_opens_nothing_costs_a_few_seconds_not_twelve(self):
+    def test_a_click_that_opens_nothing_costs_one_and_a_half_seconds(self):
         source = open(tb_run.__file__, encoding="utf-8").read()
-        self.assertIn("changed = self.follow_windows(timeout=2)", source)
+        self.assertIn("timeout=1.5 if kind in", source)
         self.assertNotIn("follow_windows(timeout=10)", source)
+        self.assertNotIn("follow_windows(timeout=2)", source)
 
     def test_the_buttons_of_a_dialog_are_asked_of_the_dialog(self):
         self.assertIn("dlg.getButton(kind)", tb_run.LOCATE_JS)
@@ -1196,9 +1197,39 @@ class WindowStepTests(unittest.TestCase):
     def test_after_a_click_the_windows_are_looked_at_before_any_question_to_the_old_window(self):
         # While a prompt window is open, a question to the old window waits for ever.
         source = open(tb_run.__file__, encoding="utf-8").read()
-        body = source[source.index("        clicks = kind in"):source.index("        if changed:")]
-        self.assertLess(body.index("self.follow_windows(timeout=1.5"), body.index("self.popup_open()"))
+        body = source[source.index("        changed = self.follow_windows("):source.index("        if changed:")]
+        self.assertNotIn("popup_open", body)
+        self.assertNotIn("m.js", body)
 
+
+
+class InspectTests(unittest.TestCase):
+    """`inspect` lists names with how a step finds them (#32)."""
+
+    def runner(self, found):
+        class M:
+            def js(self, script, *args):
+                return found.get(args[3][0]) if len(args) > 3 else None
+        class TB:
+            m = M()
+        class R:
+            tb = TB()
+        return R()
+
+    def test_found_and_not_found(self):
+        items = [
+            {"text": "OK", "tag": "button", "id": "", "cls": "", "pointer": True},
+            {"text": "See execution order", "tag": "label", "id": "x", "cls": "text-link", "pointer": True},
+            {"text": "Plain text", "tag": "label", "id": "", "cls": "", "pointer": False},
+        ]
+        lines = tb_run.inspect_lines(self.runner({"OK": {"a": 1}}), items)
+        self.assertEqual(len(lines), 2)
+        self.assertIn("click", lines[0])
+        self.assertIn("LOOKS CLICKABLE, NOT FOUND", lines[1])
+
+    def test_inspect_needs_app_and_file(self):
+        with self.assertRaises(SystemExit):
+            tb_run.inspect_command(["only.feature"])
 
 if __name__ == "__main__":
     unittest.main()
