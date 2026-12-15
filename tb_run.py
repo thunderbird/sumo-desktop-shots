@@ -674,6 +674,12 @@ if (!found.length && role == 'field') {
     }
   }
 }
+// A name that is in an open drop-down list is that item, not the closed list of another row that
+// has the same name (the From of row 3, after From of row 1). Only with no "#N" (#31).
+if (nth == 1) {
+  const inOpen = (f) => { const p = f.el.closest('menupopup, panel'); return !!p && p.state == 'open'; };
+  found.sort((a, b) => inOpen(b) - inOpen(a));  // a stable sort: the page order stays inside each group
+}
 // "Name #2" is the second match: the second "+" button on the page, for example.
 if (found.length < nth) return null;
 if (nth > 1) found.unshift(...found.splice(nth - 1, 1));
