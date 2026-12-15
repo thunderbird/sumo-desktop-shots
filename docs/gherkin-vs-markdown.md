@@ -16,6 +16,11 @@ The right column is the real output of `md_to_feature.py` (2026-12-14).
 | Click a folder or account | `1. Click {folder ACCOUNT}.` | `And I click {folder ACCOUNT}` |
 | Click the second match of a name | `1. Click {button + #2}` | `And I click {button + #2}` |
 | Take a picture of the whole window | `1. Take a picture of the whole window.` | `And I take a picture of the window` |
+| Open a space (Mail, Address Book, Calendar, Tasks, Settings) | `1. Click {button Calendar}.` | `And I click {button Calendar}` |
+| Open the compose window | `1. Click {button Compose a new message}.` | `And I click {button Compose a new message}` |
+| Click a radio button | `1. Click {button Match any of the following}.` | `And I click {button Match any of the following}` |
+| Click the second item with the same name | `1. Click {button Go to Today #2}.` | `And I click {button Go to Today #2}` |
+| Type in a field of a dialog | `1. Type "Lunch" in the "Title" field.` | `And I type "Lunch" into "Title"` |
 | Anything else | any other numbered item | a comment that starts with `TODO`, so that you can fix it by hand |
 
 Rules:
@@ -26,3 +31,21 @@ Rules:
 - The name in braces is the text of the item on the screen, in the language of the run. Use `uv run tb_run.py inspect` to list the names in a window.
 - A shortcut at the end of a name is not part of it: write `Show Cc Field`, not `Show Cc Field (⇧ ⌘ C)`.
 - Every step makes two pictures: one before and one after. A step that opens or closes a window makes a picture of the whole window.
+
+## Names that `inspect` found (2026-12-14)
+
+`uv run tb_run.py inspect --app APP FILE.feature --after N` ran in each window below. The clicks that open a
+window ran as steps. The other names were only found, not yet used in a step.
+
+- **Spaces toolbar:** `Mail`, `Address Book`, `Calendar`, `Tasks`, `Chat`, `Settings`. A space also opens a tab with the same name. Then the name is on two items: the button is `Calendar`, the tab is `Calendar #2`.
+- **Calendar tab:** `New Event`, `Go to Today`, `Previous Month`, `Next Month`, `day`, `week`, `multiweek`, `month`, `Create or subscribe to a calendar`, `Reload all calendars and synchronize changes`. The toolbar of the week view repeats `Go to Today`, so use `Go to Today #2` for that one.
+- **Tasks tab:** `New Task` (`New Task #2` is in the task list), the filter buttons `Current Tasks`, `Today`, `Next Seven Days`, `Not Started Tasks`, `Overdue Tasks`, `Completed Tasks`, `Incomplete Tasks`, `All`, and `Filter tasks` (a field).
+- **New Event window** (`Click {button New Event}` in the Calendar tab): fields `Title`, `Location`, drop-down lists `Does not repeat`, `No reminder`, `None` (the category), buttons `Save and Close`, `Invite Attendees`, `Privacy`, `Attach`, `Delete`, and the tabs `Description`, `Attachments`, `Attendees`.
+- **Settings tab:** buttons such as `Add…`, `Edit defaults…`, `Manage languages…`, `Customize fonts…`, `Return Receipts…`, `Connection options…`, `Offline…`, `Advanced settings`, radio buttons such as `Always ask me where to save files`, `Immediately when opened`, `A new tab`, `Email only`, and `Accounts` and `Add-ons and Themes` at the bottom of the sidebar. The settings of one pane show at once, so a few names repeat.
+- **Compose window:** `Send`, `Save`, `Attach`, `Contacts`, `Encrypt`, `Spelling`, `Show Cc Field`, `Show Bcc Field`, `To`, `Subject`, `Message body`.
+
+Things to know when you write a step from this list:
+
+- A drop-down list is named by the value it shows now, not by its label: `Google` (search engine), `English` (language), `Most recent` (sort order), `Regular` (twice: use `Regular #2` for the second). Click the value, then the new value.
+- A group of radio buttons shows in the list as an odd name such as `false` or `0`. Ignore it and use the radio buttons.
+- Chat is not covered. That is for 2027.
