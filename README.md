@@ -21,6 +21,17 @@ where `tools/checklist/` held it. History is kept.
 | `test_tb_shot.py`, `test_walk.py`, `test_tb_run.py`, `test_tb_record.py`, `test_md_to_feature.py`, `test_tb_screen.py`, `test_kb_post.py`, `test_sumo_gallery.py`, `test_make_chrome_addon.py`, `addon/test/sumo.test.js` | Tests with a fake Marionette server and a fake GitHub. No Thunderbird needed. |
 | `docs/firefox-mcp-screenshot-test.md` | Why firefox-mcp is only for exploring, not for tours (sumo-linter #63). |
 
+To upload the picture on the clipboard to the SUMO gallery (macOS), copy the picture, then run
+
+```
+uv run sumo_gallery.py upload --title tb162-macos-signature-switch-add-on \
+  --description "permission dialog for uploading an addon in TB 162 for macOS" --clipboard
+```
+
+It prints the address of the new page, for example `https://support.mozilla.org/en-US/gallery/image/60302`,
+and copies `[[Image:tb162-macos-signature-switch-add-on]]` to the clipboard. `--clipboard` reads the
+picture itself.
+
 Run any script with `uv run`, for example
 `uv run tb_shot.py tour --app /Applications/Thunderbird.app --out screenshots`, and the tests
 with `uv run python test_tb_shot.py`.

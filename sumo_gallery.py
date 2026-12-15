@@ -28,6 +28,16 @@ window while it works. Quit any other Firefox that uses the same profile first.
 --staging uses https://support.allizom.org and its own profile, .auth/sumo-firefox-stage. Run
 `login --staging` once for it. Staging has its own accounts and its own gallery.
 
+Example: upload the picture that is on the clipboard (macOS), for a Thunderbird 162 article.
+
+    % uv run sumo_gallery.py upload --title tb162-macos-signature-switch-add-on \\
+          --description "permission dialog for uploading an addon in TB 162 for macOS" --clipboard
+    https://support.mozilla.org/en-US/gallery/image/60302
+
+--clipboard reads the picture from the clipboard itself. The script prints the address of the new gallery
+page, and puts [[Image:tb162-macos-signature-switch-add-on]] on the clipboard. Paste that
+markup into the SUMO article.
+
 --clipboard needs macOS (it uses osascript). Standard library only (it imports tb_shot.py for the Marionette client).
 """
 
