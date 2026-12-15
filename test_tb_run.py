@@ -1040,5 +1040,33 @@ class SecondWindowTests(unittest.TestCase):
         self.assertTrue(any("window closed" in line for line in said))
 
 
+class WindowPictureTests(unittest.TestCase):
+    """The picture after a step that opens or closes a window shows the whole window (#29)."""
+
+    def test_the_whole_window_is_taken_scaled_to_the_picture_size(self):
+        import tempfile
+        import tb_shot
+        asked = []
+        fake = FakeMarionette(None)
+        original = fake.js_async
+
+        def js_async(script, *args):
+            asked.append((script, args))
+            return original(script, *args)
+        fake.js_async = js_async
+        said = []
+        with tempfile.TemporaryDirectory() as out:
+            runner = tb_run.Runner(types.SimpleNamespace(m=fake), {}, {}, out, say=said.append, settle=0)
+            runner.window_shot(os.path.join(out, "a.png"))
+            self.assertTrue(os.path.exists(os.path.join(out, "a.png")))
+        self.assertEqual(asked, [(tb_shot.WINDOW_SNAPSHOT_JS, (tb_shot.MAX_PX,))])
+        self.assertIn("a.png", said[0])
+
+    def test_a_closed_drop_down_list_is_the_target_and_needs_a_real_click(self):
+        # The locator names the list, not its shown item, and marks it for a real click.
+        self.assertIn("t.closest('menulist')", tb_run.LOCATE_JS)
+        self.assertIn("native: role == 'click' && el.localName == 'menulist'", tb_run.LOCATE_JS)
+
+
 if __name__ == "__main__":
     unittest.main()

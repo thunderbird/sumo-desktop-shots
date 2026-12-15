@@ -22,7 +22,7 @@ The profile in the first step is the folder .auth/NAME. The name "temporary"
 is a new empty profile with a dummy account, with no sign-in. A step that opens a window
 (Tools > Message Filters, then New...) makes that window the current one: the next steps work
 in it, and go back to the window before when it closes (#29). The "after" picture of the step
-that opens a window shows the top left of the new window.
+that opens a window shows all of the new window, scaled to fit 620 pixels.
 
 `--locale de` downloads the language pack of the app's version from ftp.mozilla.org
 into .cache/, and starts Thunderbird in German. It needs an app that accepts an
@@ -584,7 +584,11 @@ function target(el, doc) {
     // opens its list. The button inside it is the part that a person clicks (#29).
     const inner = t && t.localName == 'toolbarbutton' && /^menu/.test(t.getAttribute('type') || '')
       && t.querySelector(':scope > toolbarbutton');
-    return inner || t;
+    // The shown item of a closed drop-down list (Subject in Filter Rules) is a menuitem in a closed
+    // popup. A click on it does nothing. The list is the target (#29).
+    const list = t && t.localName == 'menuitem' && t.parentElement && t.parentElement.state != 'open'
+      && t.closest('menulist');
+    return list || inner || t;
   }
   if (role == 'field') return fieldOf(el, doc);
   return menuOk(el) ? el : null;
@@ -609,7 +613,8 @@ if (!found.length) return null;
 const { el, ox, oy } = found[0];
 window.__tbRun = { el, shown: el };
 const named = (f) => f.el.getAttribute('data-l10n-id') || f.el.id || f.el.localName;
-const note = { matches: found.length, id: named(found[0]), others: found.slice(1, 4).map(named) };
+const note = { matches: found.length, id: named(found[0]), others: found.slice(1, 4).map(named),
+               native: role == 'click' && el.localName == 'menulist' };  // a list opens only for a real click
 if (role == 'menuitem') return Object.assign({ menu: true }, note);
 el.scrollIntoView({ block: 'nearest' });
 const r = el.getBoundingClientRect();
@@ -1052,6 +1057,12 @@ class Runner:
             size = tb_shot.save_png(data, path)
         self.say(f"  {os.path.relpath(path, self.out)}  {size[0]}x{size[1]}")
 
+    def window_shot(self, path):
+        """A picture of the whole current window, scaled down to fit 620 pixels each way (#29)."""
+        time.sleep(self.settle)  # the window lays itself out
+        size = tb_shot.save_png(self.tb.m.js_async(tb_shot.WINDOW_SNAPSHOT_JS, tb_shot.MAX_PX), path)
+        self.say(f"  {os.path.relpath(path, self.out)}  {size[0]}x{size[1]}")
+
     def screen_shot(self, path, crop, frame, popup):
         """The picture with a popup menu in it, from the screen. Returns its size, or None
         if the screen capture does not work here, or if another program is in front. Then the picture is a snapshot of the
@@ -1138,9 +1149,9 @@ class Runner:
         crop = crop_around(box, window, pane=box and box.get("pane"))
         self.shot(before, crop, box)
         popup_before = bool(m.js(POPUP_JS))
-        if box and box.get("web"):
+        if box and (box.get("web") or box.get("native")):
             self.mouse_click(box)  # an element of a web page is not in the window's own documents
-            self.wait_for_popup()
+            self.wait_for_popup()  # and a drop-down list opens for a real click only (#29)
         elif kind in ("click", "folder"):
             m.js(CLICK_EL_JS)
         elif kind == "type":
@@ -1151,8 +1162,8 @@ class Runner:
             m.js(CHOOSE_JS)
         time.sleep(self.settle)
         if self.follow_windows(timeout=12 if kind in ("click", "folder", "choose") else 0):
-            # The next picture is of another window: its top left, at most 620 pixels each way.
-            self.shot(after, crop_around({"x": 0, "y": 0, "width": 1, "height": 1}, self.window_size()), None)
+            # The next picture is of another window: all of it, scaled to fit 620 pixels each way.
+            self.window_shot(after)
             self.menu_was_open = False
             return
         # If the element has gone (a Save button after the form closes), its old place
