@@ -1111,5 +1111,42 @@ class KeepRectsTests(unittest.TestCase):
         self.assertIsNone(self.runner({"x": 0, "y": 0, "scale": 1}).keep_rects({"x": 0, "y": 0, "width": 1, "height": 1}))
 
 
+class NthMatchTests(unittest.TestCase):
+    """A name with #N is the Nth match on the page, and a field with no label follows a list (#31)."""
+
+    def asked(self, text, role="click"):
+        calls = []
+
+        def js(script, *args):
+            if script == tb_run.LOCATE_JS:
+                calls.append(args)
+                return {"x": 1, "y": 1, "width": 1, "height": 1, "matches": 3, "id": "x", "others": []}
+            return None
+        tb = types.SimpleNamespace(m=types.SimpleNamespace(js=js))
+        runner = tb_run.Runner(tb, {"+": [("add", "label")], "contains": [("op", None)]}, {("add", "label"): "+"},
+                               "out", say=lambda m: None)
+        runner.locate(text, role)
+        return calls[0]
+
+    def test_a_number_after_a_hash_picks_the_nth_match(self):
+        ids, role, menu_ids, texts, nth = self.asked("+ #2")
+        self.assertEqual((texts, nth), (["+"], 2))
+
+    def test_no_number_is_the_first_match(self):
+        self.assertEqual(self.asked("+")[4], 1)
+
+    def test_a_label_that_ends_with_a_hash_and_no_number_is_a_label(self):
+        # "Item #" has no number: the text stays as it is.
+        with self.assertRaises(LookupError):
+            self.asked("Item #", "field")
+
+    def test_the_script_finds_a_field_by_the_list_before_it(self):
+        self.assertIn("said.has(list.getAttribute('label'))", tb_run.LOCATE_JS)
+        self.assertIn("if (nth > 1) found.unshift(...found.splice(nth - 1, 1));", tb_run.LOCATE_JS)
+
+    def test_an_item_of_a_closed_list_counts_only_if_the_list_shows_it(self):
+        self.assertIn("return list && list.selectedItem == t ? list : null;", tb_run.LOCATE_JS)
+
+
 if __name__ == "__main__":
     unittest.main()

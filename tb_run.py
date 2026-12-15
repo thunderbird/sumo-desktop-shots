@@ -54,6 +54,12 @@ the same as the ones above:
 {key Ctrl}+{key 2} is the same as {key Ctrl+2}. The menu button ☰ is the "AppMenu"
 button. Markup inside quotes is text, not markup.
 
+Add #2 to a name for the second match on the page, #3 for the third (#31). This is for buttons
+that have one label, such as the "+" buttons of the Filter Rules window: {button + #2}. A text
+box that has no label of its own is found by the name of the drop-down list before it:
+Type "nemo@thunderbird.net" in the "contains" field. A folder, a name that Thunderbird does not
+have, is found by its own text: {menu test local folder for filtered emails}.
+
 A button or link of a web page, such as {button + Add to Thunderbird} on addons.thunderbird.net,
 is found by its text in the tab that shows now, after the Thunderbird strings. The "+" and the
 case do not count. The first one that shows is pressed, with a real mouse click. The profile
@@ -544,7 +550,7 @@ function paneOf(el, ox, oy) {
 # The element for a list of [string ID, attribute]. It is kept in
 # window.__tbRun.el, and its place in the window is returned.
 LOCATE_JS = DOCS_JS + """
-const [ids, role, menuIds, texts] = arguments;
+const [ids, role, menuIds, texts, nth] = arguments;
 const wanted = new Set(ids.map((i) => i[0]));
 const menus = new Set((menuIds || []).map((i) => i[0]));
 const said = new Set(texts);
@@ -586,11 +592,15 @@ function target(el, doc) {
       && t.querySelector(':scope > toolbarbutton');
     // The shown item of a closed drop-down list (Subject in Filter Rules) is a menuitem in a closed
     // popup. A click on it does nothing. The list is the target (#29).
-    const list = t && t.localName == 'menuitem' && t.parentElement && t.parentElement.state != 'open'
-      && t.closest('menulist');
+    // The items of a closed list are in the page, and shown, but a click on one that is not the
+    // shown item must not count: only the items of the open list do (#31).
+    if (t && t.localName == 'menuitem' && t.parentElement && t.parentElement.state != 'open') {
+      const list = t.closest('menulist');
+      return list && list.selectedItem == t ? list : null;
+    }
     // A submenu in an open popup (Local Folders in the folder list) is a menu, not a menuitem.
     const open = el.localName == 'menu' && el.parentElement && el.parentElement.state == 'open' ? el : null;
-    return list || inner || open || t;
+    return inner || open || t;
   }
   if (role == 'field') return fieldOf(el, doc);
   return menuOk(el) ? el : null;
@@ -611,7 +621,21 @@ for (const { doc, ox, oy } of documents()) {
     found.push({ el: t, ox, oy });
   }
 }
-if (!found.length) return null;
+// A field with no label of its own, such as the text box after "contains" in Filter Rules: it is
+// the first text box after the drop-down list that has the name (#31).
+if (!found.length && role == 'field') {
+  for (const { doc, ox, oy } of documents()) {
+    for (const list of doc.querySelectorAll('menulist')) {
+      if (!said.has(list.getAttribute('label'))) continue;
+      const row = list.closest('richlistitem') || list.parentElement;
+      const box = [...row.querySelectorAll('input, textarea')].find((i) => isShown(i));
+      if (box) found.push({ el: box, ox, oy });
+    }
+  }
+}
+// "Name #2" is the second match: the second "+" button on the page, for example.
+if (found.length < nth) return null;
+if (nth > 1) found.unshift(...found.splice(nth - 1, 1));
 const { el, ox, oy } = found[0];
 window.__tbRun = { el, shown: el };
 const named = (f) => f.el.getAttribute('data-l10n-id') || f.el.id || f.el.localName;
@@ -968,6 +992,10 @@ class Runner:
         self.windows = None  # the window handles in the order they opened; the last one is the current window (#29)
 
     def locate(self, text, role="click", menu=None):
+        nth = 1
+        m = re.fullmatch(r"(.*\S)\s+#(\d+)", text)
+        if m and int(m.group(2)) > 0:
+            text, nth = m.group(1), int(m.group(2))  # "Move Message to #2": the second one on the page (#31)
         missing = None
         try:
             ids = label_ids(self.labels, text)
@@ -984,7 +1012,7 @@ class Runner:
         found = None
         deadline = time.time() + 10
         while time.time() < deadline:
-            found = self.tb.m.js(LOCATE_JS, ids, role, menu_ids, texts)
+            found = self.tb.m.js(LOCATE_JS, ids, role, menu_ids, texts, nth)
             if found:
                 if found.get("matches", 1) > 1:
                     self.say(f"  note: {found['matches']} elements match \"{text}\"; using {found['id']} "
