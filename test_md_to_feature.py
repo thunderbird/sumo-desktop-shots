@@ -214,12 +214,11 @@ class Main(unittest.TestCase):
 
 
 
-class EscapedHashTests(unittest.TestCase):
-    """A backslash before # keeps GitHub from linking #2 as an issue (#32)."""
+class BacktickHashTests(unittest.TestCase):
+    """`#2` in backticks keeps GitHub from linking issue 2, and is read as #2 (#32)."""
 
-    def test_escaped_hash_is_read_as_hash(self):
-        self.assertEqual(m.items("1. Click {menu Subject \\#2}, then {menu From}\n2. Type \"a\" in the \"contains \\#2\" field\n"),
-                         ["Click {menu Subject #2}, then {menu From}", 'Type "a" in the "contains #2" field'])
+    def test_backticks_are_dropped(self):
+        self.assertEqual(m.items("1. Click {menu Subject `#2`}, then {menu From}\n"), ["Click {menu Subject #2}, then {menu From}"])
 
 class OneListTests(unittest.TestCase):
     """One list in one file or comment, not more (#32)."""

@@ -19,7 +19,7 @@ The right column is the real output of `md_to_feature.py` (2026-12-14).
 | Open a space (Mail, Address Book, Calendar, Tasks, Settings) | `1. Click {button Calendar}.` | `And I click {button Calendar}` |
 | Open the compose window | `1. Click {button Compose a new message}.` | `And I click {button Compose a new message}` |
 | Click a radio button | `1. Click {button Match any of the following}.` | `And I click {button Match any of the following}` |
-| Click the second item with the same name | `1. Click {button Go to Today #2}.` | `And I click {button Go to Today #2}` |
+| Click the second item with the same name | `1. Click {button Go to Today `#2`}.` | `And I click {button Go to Today #2}` |
 | Type in a field of a dialog | `1. Type "Lunch" in the "Title" field.` | `And I type "Lunch" into "Title"` |
 | Anything else | any other numbered item | a comment that starts with `TODO`, so that you can fix it by hand |
 
@@ -30,7 +30,7 @@ Rules:
 - A final period is optional. Quotes are for text you type. Braces are for names that Thunderbird shows.
 - The name in braces is the text of the item on the screen, in the language of the run. Use `uv run tb_run.py inspect` to list the names in a window.
 - A shortcut at the end of a name is not part of it: write `Show Cc Field`, not `Show Cc Field (⇧ ⌘ C)`.
-- In a GitHub comment, write `\#2` for `#2` (`{button + \#2}`). Without the backslash GitHub turns `#2` into a link to issue 2. `md_to_feature.py` reads `\#` as `#`.
+- In a GitHub comment, put `#2` in backticks: ``{button + `#2`}``. Without them GitHub turns #2 into a link to issue 2 (a backslash does not stop it). `md_to_feature.py` drops the backticks.
 - Every step makes two pictures: one before and one after. A step that opens or closes a window makes a picture of the whole window.
 
 ## Names that `inspect` found (2026-12-14)

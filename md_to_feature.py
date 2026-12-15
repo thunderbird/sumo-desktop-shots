@@ -69,7 +69,7 @@ def items(markdown):
                 # One list in one file or comment: a second list would run as a part of the first.
                 raise ValueError("more than one numbered list (the numbers start again at 1): "
                                  "put each list in a file or a comment of its own")
-            text = m.group(2).replace("`", "").replace("**", "").replace("__", "").replace("\\#", "#")  # \# stops GitHub linking #2
+            text = m.group(2).replace("`", "").replace("**", "").replace("__", "")
             text = re.sub(r"^(?:then|now|next)[,\s]+", "", text, flags=re.I).rstrip(" .:;")
             found.append(text)
     return found
