@@ -110,6 +110,47 @@ def bring_to_front(pid, run=subprocess.run, sleep=time.sleep, platform=None):
     check_front(pid, run, platform)
 
 
+def hide_other_apps(pid, run=subprocess.run, platform=None):
+    """macOS: hide every other program that shows windows, so that nothing of the person's work is
+    on the screen behind Thunderbird when a picture is taken (#30). The front program does not change,
+    so an open popup menu stays open. Returns the names that were hidden, for show_apps. Other systems:
+    nothing is hidden, and the list is empty."""
+    if (platform or sys.platform) != "darwin":
+        return []
+    # The names and the IDs are read first, as plain lists: the list of programs that show windows
+    # changes while they are hidden, and a loop over it would fail.
+    script = (
+        'tell application "System Events"\n'
+        "set pids to unix id of (every application process whose visible is true and background only is false)\n"
+        "set names to name of (every application process whose visible is true and background only is false)\n"
+        "set done_names to {}\n"
+        "repeat with i from 1 to count of pids\n"
+        f"if (item i of pids) is not {int(pid)} then\n"
+        "set visible of application process (item i of names) to false\n"
+        "set end of done_names to item i of names\n"
+        "end if\n"
+        "end repeat\n"
+        "set AppleScript's text item delimiters to linefeed\n"
+        "return done_names as text\n"
+        "end tell")
+    done = run(["osascript", "-e", script], capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        raise RuntimeError(f"other programs could not be hidden: {(done.stderr or '').strip()}")
+    return [name for name in (done.stdout or "").splitlines() if name.strip()]
+
+
+def show_apps(names, run=subprocess.run, platform=None):
+    """Show the programs that hide_other_apps hid. Does nothing for an empty list."""
+    if (platform or sys.platform) != "darwin" or not names:
+        return
+    lines = ['tell application "System Events"']
+    for name in names:
+        quoted = name.replace("\\", "\\\\").replace('"', '\\"')
+        lines.append(f'try\nset visible of application process "{quoted}" to true\nend try')
+    lines.append("end tell")
+    run(["osascript", "-e", "\n".join(lines)], capture_output=True, text=True, check=False)
+
+
 def read_png(data):
     """Read an 8-bit RGB or RGBA PNG with no interlacing. Returns (width, height,
     channels, rows), where each row is a bytearray."""

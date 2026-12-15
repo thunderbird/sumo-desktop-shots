@@ -10,7 +10,7 @@
 """Run screenshot steps from Gherkin .feature files (#8).
 
     uv run tb_run.py check FILE.feature...
-    uv run tb_run.py run --app APP --out DIR [--locale en-US] FILE.feature...
+    uv run tb_run.py run --app APP --out DIR [--locale en-US] [--hide-others] FILE.feature...
 
 `check` reads each file, reports the first mistake with its line number, and
 prints the screenshots that a run would make. `run` starts Thunderbird for each
@@ -951,6 +951,7 @@ class Runner:
         self.tb, self.labels, self.strings, self.out, self.say, self.settle = tb, labels, strings, out, say, settle
         self.needs_hand = []  # pictures with a popup menu that the window snapshot cannot show
         self.menu_was_open = False  # a popup menu was open when the last step ended
+        self.sub_crop = None  # the crop that shows a submenu, for the next step's "before" picture (#30)
         self.windows = None  # the window handles in the order they opened; the last one is the current window (#29)
 
     def locate(self, text, role="click", menu=None):
@@ -1166,7 +1167,7 @@ class Runner:
             crop = self.list_crop  # an item in that list or its submenu: the same part of the window
         else:
             self.list_crop = None
-        self.shot(before, crop, box)
+        self.shot(before, self.sub_crop if box and box.get("popup") and self.sub_crop else crop, box)
         popup_before = bool(m.js(POPUP_JS))
         if box and (box.get("web") or box.get("native")):
             self.mouse_click(box)  # an element of a web page is not in the window's own documents
@@ -1197,6 +1198,14 @@ class Runner:
             panel = m.js(NEW_POPUP_JS) if m.js(POPUP_JS) else None
             if panel and panel["width"] > 0:
                 crop = crop_around(panel, window)
+        self.sub_crop = None
+        if getattr(self, "list_crop", None) and m.js(POPUP_JS):
+            # A submenu opens beside the list, often outside the crop, and even outside the window.
+            # Move the crop right until the submenu is in it. The next step's "before" picture uses it too.
+            panel = m.js(NEW_POPUP_JS)
+            if panel and panel["width"] > 0 and panel["x"] + panel["width"] > crop["x"] + crop["width"]:
+                self.sub_crop = dict(crop, x=round(panel["x"] + panel["width"] + OUTLINE_GAP - crop["width"]))
+                crop = self.sub_crop
         self.shot(after, crop, None)
         self.menu_was_open = bool(m.js(POPUP_JS))
 
@@ -1237,6 +1246,7 @@ def run_scenario(scenario, path, app, out, locale, say, labels, strings, pack, s
     profile = profile_folder(scenario.steps[0].args[0])
     extra = {"extra_prefs": locale_prefs(locale), "extensions": {pack_id(locale) + ".xpi": pack}} if pack else {}
     tb = tb_shot.Thunderbird(app, account_profile=profile, **extra)
+    hidden = []
     try:
         shown = tb.locale()
         if shown != locale:
@@ -1248,6 +1258,13 @@ def run_scenario(scenario, path, app, out, locale, say, labels, strings, pack, s
                 tb_screen.bring_to_front(tb.proc.pid)
             except RuntimeError as e:
                 say(f"  note: {e}. A picture of a popup menu will be left for you to make by hand.")
+        if HIDE_OTHERS:
+            try:
+                hidden = tb_screen.hide_other_apps(tb.proc.pid)
+                say(f"  note: hid {len(hidden)} other programs until the run ends" if hidden
+                    else "  note: no other programs were hidden (macOS only)")
+            except RuntimeError as e:
+                say(f"  note: {e}")
         runner = Runner(tb, labels, strings, out, say)
         for number, step in enumerate(scenario.steps[1:]):
             say(f" {step.text}")
@@ -1260,6 +1277,8 @@ def run_scenario(scenario, path, app, out, locale, say, labels, strings, pack, s
         return runner.needs_hand
     finally:
         tb.quit()
+        if hidden:
+            tb_screen.show_apps(hidden)
 
 
 NEEDS_HAND = "NEEDS-HAND-MADE.txt"
@@ -1275,10 +1294,14 @@ def write_needs_hand(folder, paths, out, say=print):
     say(f"{len(names)} picture{'s' if len(names) != 1 else ''} to make by hand: see {os.path.join(os.path.relpath(folder, out), NEEDS_HAND)}")
 
 
+HIDE_OTHERS = False  # --hide-others: hide the other programs during a run (macOS, #30)
+
 HANDS_OFF = (
     "Hands off the computer until this run ends. Do not type (in a chat with Claude too), do not click,\n"
     "and do not start another program. A key press or a program that comes to the front closes a menu\n"
-    "and can spoil a picture. The run says when it is done.\n")
+    "and can spoil a picture. The run says when it is done.\n"
+    "A picture of a submenu can show what is on the screen behind Thunderbird. Close or move your other\n"
+    "windows, or use --hide-others (macOS) to hide the other programs during the run.\n")
 
 
 def run_command(args):
@@ -1286,6 +1309,9 @@ def run_command(args):
     for a in it:
         if a in ("--app", "--out", "--locale"):
             options[a] = next(it, None)
+        elif a == "--hide-others":
+            global HIDE_OTHERS
+            HIDE_OTHERS = True
         else:
             files.append(a)
     if not files or not options.get("--app") or not options.get("--out") or None in options.values():

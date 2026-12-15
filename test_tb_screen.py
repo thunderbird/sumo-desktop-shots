@@ -329,5 +329,39 @@ class WindowsTests(unittest.TestCase):
             s.capture_windows((0, 0, 2, 2), 1, run)
 
 
+class HideOtherAppsTests(unittest.TestCase):
+    def fake_run(self, stdout="", code=0):
+        calls = []
+
+        def run(cmd, **kw):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, code, stdout, "")
+        return run, calls
+
+    def test_the_names_that_were_hidden_come_back_for_show_apps(self):
+        run, calls = self.fake_run("Slack\nT3 Code\n")
+        self.assertEqual(s.hide_other_apps(123, run, "darwin"), ["Slack", "T3 Code"])
+        self.assertIn("is not 123", calls[0][2])  # the Thunderbird of the run stays
+        self.assertNotIn("set hidden", calls[0][2])  # "hidden" is reserved in AppleScript
+        self.assertNotIn("repeat with p in", calls[0][2])  # the live list changes while programs are hidden
+
+    def test_show_apps_shows_each_name(self):
+        run, calls = self.fake_run()
+        s.show_apps(["Slack", 'Odd "name"'], run, "darwin")
+        self.assertIn('application process "Slack"', calls[0][2])
+        self.assertIn('Odd \\"name\\"', calls[0][2])
+
+    def test_nothing_is_hidden_on_another_system(self):
+        run, calls = self.fake_run("Slack")
+        self.assertEqual(s.hide_other_apps(1, run, "win32"), [])
+        s.show_apps(["Slack"], run, "linux")
+        self.assertEqual(calls, [])
+
+    def test_a_failure_says_so(self):
+        run, _ = self.fake_run(code=1)
+        with self.assertRaisesRegex(RuntimeError, "could not be hidden"):
+            s.hide_other_apps(1, run, "darwin")
+
+
 if __name__ == "__main__":
     unittest.main()
