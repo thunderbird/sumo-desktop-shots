@@ -42,11 +42,13 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
     notification, or a script that opens Firefox (`sumo_gallery.py`) closes the open menu. There is no
     way to keep a menu open then. The run stops at once when it sees the menu gone, and it starts the
     scenario again, once. If the menu closes again, the run stops. Wait for the run to end, then start the
-    next one.
+    next one. Typing in a chat with Claude counts: a key press while a run goes spoiled pictures (2026-12-14).
+    `tb_run.py run` prints a notice at the start. Before you start a run for Roland, tell him in the chat to
+    keep his hands off the computer until it ends.
 - Tests (they run in CI and need no Thunderbird):
   - `uv run python test_tb_shot.py` (85)
   - `uv run python test_walk.py` (39)
-  - `uv run python test_tb_run.py` (104)
+  - `uv run python test_tb_run.py` (105)
   - `uv run python test_tb_record.py` (22)
   - `uv run python test_md_to_feature.py` (23)
   - `uv run python test_tb_screen.py` (30)

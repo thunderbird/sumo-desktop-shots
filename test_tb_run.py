@@ -1069,5 +1069,21 @@ class WindowPictureTests(unittest.TestCase):
         self.assertIn("el.openMenu(true)", tb_run.CLICK_EL_JS)  # a submenu opens by its own function
 
 
+class HandsOffTests(unittest.TestCase):
+    def test_a_run_tells_the_person_to_keep_hands_off_before_it_starts(self):
+        import contextlib
+        import io
+        said = io.StringIO()
+        with unittest.mock.patch.object(tb_run, "run_feature", side_effect=RuntimeError("stop here")), \
+                unittest.mock.patch.object(tb_run, "read_labels", return_value={}), \
+                unittest.mock.patch.object(tb_run, "omni_of", return_value="omni"), \
+                unittest.mock.patch.object(tb_run, "read_feature", return_value=object()), \
+                contextlib.redirect_stdout(said), contextlib.redirect_stderr(io.StringIO()):
+            code = tb_run.run_command(["--app", "A", "--out", "O", "x.feature"])
+        self.assertEqual(code, 1)
+        self.assertIn("Hands off the computer", said.getvalue())
+        self.assertIn("in a chat with Claude too", said.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

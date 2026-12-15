@@ -1265,6 +1265,12 @@ def write_needs_hand(folder, paths, out, say=print):
     say(f"{len(names)} picture{'s' if len(names) != 1 else ''} to make by hand: see {os.path.join(os.path.relpath(folder, out), NEEDS_HAND)}")
 
 
+HANDS_OFF = (
+    "Hands off the computer until this run ends. Do not type (in a chat with Claude too), do not click,\n"
+    "and do not start another program. A key press or a program that comes to the front closes a menu\n"
+    "and can spoil a picture. The run says when it is done.\n")
+
+
 def run_command(args):
     options, files, it = {}, [], iter(args)
     for a in it:
@@ -1278,6 +1284,7 @@ def run_command(args):
     try:
         features = [(f, read_feature(f)) for f in files]
         labels = read_labels(omni_of(options["--app"]))
+        print(HANDS_OFF)
         for path, feature in features:
             out = os.path.join(options["--out"])
             total = run_feature(feature, path, options["--app"], out, locale, labels=labels)
