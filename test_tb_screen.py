@@ -378,5 +378,53 @@ class HideOtherAppsTests(unittest.TestCase):
             s.hide_other_apps(1, run, "darwin")
 
 
+class WhiteOutsideTests(unittest.TestCase):
+    def grey(self, width, height, channels=3):
+        return [bytearray([100] * (width * channels)) for _ in range(height)]
+
+    def pixel(self, rows, x, y, channels=3):
+        return tuple(rows[y][x * channels:(x + 1) * channels])
+
+    def test_only_the_kept_rectangles_stay(self):
+        rows = self.grey(10, 10)
+        s.white_outside(rows, 3, [(0, 0, 4, 10), (6, 2, 4, 3)])
+        self.assertEqual(self.pixel(rows, 1, 5), (100, 100, 100))  # in the window
+        self.assertEqual(self.pixel(rows, 5, 5), (255, 255, 255))  # between
+        self.assertEqual(self.pixel(rows, 7, 3), (100, 100, 100))  # in a popup that is outside the window
+        self.assertEqual(self.pixel(rows, 7, 8), (255, 255, 255))  # below the popup
+        self.assertEqual(self.pixel(rows, 9, 2), (100, 100, 100))
+
+    def test_the_rectangles_are_in_points_and_the_picture_in_pixels(self):
+        rows = self.grey(8, 4)
+        s.white_outside(rows, 3, [(0, 0, 2, 4)], scale=2)  # 2 points are 4 pixels
+        self.assertEqual(self.pixel(rows, 3, 0), (100, 100, 100))
+        self.assertEqual(self.pixel(rows, 4, 0), (255, 255, 255))
+
+    def test_an_alpha_channel_stays_opaque(self):
+        rows = self.grey(4, 2, 4)
+        s.white_outside(rows, 4, [(0, 0, 1, 2)])
+        self.assertEqual(self.pixel(rows, 3, 0, 4), (255, 255, 255, 255))
+
+    def test_a_rectangle_that_goes_past_the_picture_is_cut(self):
+        rows = self.grey(4, 4)
+        s.white_outside(rows, 3, [(-5, -5, 100, 100)])
+        self.assertEqual(self.pixel(rows, 3, 3), (100, 100, 100))
+
+    def test_a_screen_shot_paints_outside_the_kept_rectangles_white(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: shutil.rmtree(d))
+        png = s.write_png(8, 8, 3, self.grey(8, 8))
+        original = s.capture_macos
+        s.capture_macos = lambda rect, scale, run: png
+        self.addCleanup(lambda: setattr(s, "capture_macos", original))
+        path = os.path.join(d, "a.png")
+        # On a Retina screen (scale 2) the capture is made smaller to scale 1, so a pixel is a point.
+        for scale in (1, 2):
+            s.screen_shot(path, (0, 0, 8, 8), scale, None, "#f71701", 2, platform="darwin", run=None, keep=[(0, 0, 4, 8)])
+            _, _, _, saved = s.read_png(open(path, "rb").read())
+            self.assertEqual(self.pixel(saved, 1, 1), (100, 100, 100))
+            self.assertEqual(self.pixel(saved, 6, 1), (255, 255, 255))
+
+
 if __name__ == "__main__":
     unittest.main()

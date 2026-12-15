@@ -44,15 +44,16 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
     scenario again, once. If the menu closes again, the run stops. Wait for the run to end, then start the
     next one. Typing in a chat with Claude counts: a key press while a run goes spoiled pictures (2026-12-14).
     `tb_run.py run` prints a notice at the start. Before you start a run for Roland, tell him in the chat to
-    keep his hands off the computer until it ends. A picture of a submenu that opens outside the window shows
-    the screen behind it: run with `--hide-others` (macOS), and look at such a picture before you share it.
+    keep his hands off the computer until it ends. A picture of a submenu that opens outside the window would show
+    the screen behind it, so `tb_screen.py` paints everything outside the window and the open popups white. Run with
+    `--hide-others` (macOS) too, and look at a picture with a popup before you share it.
 - Tests (they run in CI and need no Thunderbird):
   - `uv run python test_tb_shot.py` (85)
   - `uv run python test_walk.py` (39)
-  - `uv run python test_tb_run.py` (105)
+  - `uv run python test_tb_run.py` (109)
   - `uv run python test_tb_record.py` (22)
   - `uv run python test_md_to_feature.py` (23)
-  - `uv run python test_tb_screen.py` (35)
+  - `uv run python test_tb_screen.py` (40)
   - `uv run python test_kb_post.py` (20)
   - `uv run python test_sumo_gallery.py` (28)
   - `uv run python test_make_chrome_addon.py` (6)

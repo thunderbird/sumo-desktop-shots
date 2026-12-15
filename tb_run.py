@@ -768,6 +768,19 @@ const r = p.getBoundingClientRect();
 return { x: p.screenX - window.mozInnerScreenX, y: p.screenY - window.mozInnerScreenY, width: r.width, height: r.height };
 """
 
+# The parts of the screen that are Thunderbird: the window, and every open popup (a popup is a window
+# of its own, and a submenu can be outside the window). Places are in the window's pixels.
+KEEP_JS = """
+const out = { window: { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }, popups: [] };
+for (const p of document.querySelectorAll('panel, menupopup')) {
+  if (p.state != 'open') continue;
+  const r = p.getBoundingClientRect();
+  out.popups.push({ x: p.screenX - window.mozInnerScreenX, y: p.screenY - window.mozInnerScreenY,
+                    width: r.width, height: r.height });
+}
+return out;
+"""
+
 # Where the window is on the screen.
 WINDOW_ORIGIN_JS = "return { x: window.mozInnerScreenX, y: window.mozInnerScreenY, scale: window.devicePixelRatio };"
 
@@ -1091,12 +1104,22 @@ class Runner:
             tb_screen.check_front(self.tb.proc.pid)
             return tb_screen.screen_shot(path, rect, popup.get("scale") or 1, outline,
                                          tb_shot.OUTLINE_COLOR, tb_shot.OUTLINE_PX,
-                                         corners=tb_screen.corners_touching(crop, self.window_size()))
+                                         corners=tb_screen.corners_touching(crop, self.window_size()),
+                                         keep=self.keep_rects(crop))
         except (RuntimeError, ValueError) as e:
             self.say(f"  note: a popup menu is open, and {e}")
             self.say(f"  note: {os.path.relpath(path, self.out)} does not show the menu: make this screenshot by hand")
             self.needs_hand.append(path)
             return None
+
+    def keep_rects(self, crop):
+        """The window and the open popups, as rectangles from the top left of a picture of `crop`: the rest
+        of a screen capture is painted white (#30). None if the window does not tell."""
+        data = self.tb.m.js(KEEP_JS)
+        if not isinstance(data, dict) or "window" not in data:
+            return None
+        return [(r["x"] - crop["x"], r["y"] - crop["y"], r["width"], r["height"])
+                for r in [data["window"]] + list(data.get("popups", []))]
 
     def window_size(self):
         return self.tb.m.js("return [window.innerWidth, window.innerHeight]")

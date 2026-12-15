@@ -885,7 +885,7 @@ class PopupShotTests(unittest.TestCase):
 
     def test_with_a_popup_the_screen_is_photographed_with_the_frame_in_place(self):
         calls = []
-        self.with_screen_shot(lambda path, rect, scale, outline, color, line, corners=(): calls.append((rect, scale, outline, color, line)) or (620, 620))
+        self.with_screen_shot(lambda path, rect, scale, outline, color, line, corners=(), keep=None: calls.append((rect, scale, outline, color, line)) or (620, 620))
         runner, marionette, d, _ = self.runner(self.POPUP)
         runner.shot(os.path.join(d, "a.png"), self.CROP, self.BOX)
         self.assertEqual(marionette.snapshots, 0)
@@ -900,7 +900,7 @@ class PopupShotTests(unittest.TestCase):
 
     def test_the_corners_that_the_crop_touches_are_squared(self):
         calls = []
-        self.with_screen_shot(lambda path, rect, scale, outline, color, line, corners=(): calls.append(list(corners)) or (620, 620))
+        self.with_screen_shot(lambda path, rect, scale, outline, color, line, corners=(), keep=None: calls.append(list(corners)) or (620, 620))
         runner, _, d, _ = self.runner(self.POPUP)
         runner.shot(os.path.join(d, "a.png"), dict(self.CROP, x=660), self.BOX)  # top right of a 1280 x 800 window
         runner.shot(os.path.join(d, "b.png"), self.CROP, self.BOX)  # touches only the top edge
@@ -908,7 +908,7 @@ class PopupShotTests(unittest.TestCase):
 
     def test_a_shot_with_no_element_has_no_frame(self):
         calls = []
-        self.with_screen_shot(lambda path, rect, scale, outline, color, line, corners=(): calls.append(outline) or (620, 620))
+        self.with_screen_shot(lambda path, rect, scale, outline, color, line, corners=(), keep=None: calls.append(outline) or (620, 620))
         runner, _, d, _ = self.runner(self.POPUP)
         runner.shot(os.path.join(d, "a.png"), self.CROP, None)
         self.assertEqual(calls, [None])
@@ -1094,6 +1094,21 @@ class HandsOffTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Hands off the computer", said.getvalue())
         self.assertIn("in a chat with Claude too", said.getvalue())
+
+
+class KeepRectsTests(unittest.TestCase):
+    def runner(self, answer):
+        tb = types.SimpleNamespace(m=types.SimpleNamespace(js=lambda *a: answer))
+        return tb_run.Runner(tb, {}, {}, "out", say=lambda m: None)
+
+    def test_the_window_and_the_popups_are_given_from_the_top_left_of_the_picture(self):
+        answer = {"window": {"x": 0, "y": 0, "width": 880, "height": 800},
+                  "popups": [{"x": 830, "y": 480, "width": 220, "height": 60}]}
+        keep = self.runner(answer).keep_rects({"x": 500, "y": 300, "width": 620, "height": 600})
+        self.assertEqual(keep, [(-500, -300, 880, 800), (330, 180, 220, 60)])
+
+    def test_a_window_that_does_not_tell_gives_none(self):
+        self.assertIsNone(self.runner({"x": 0, "y": 0, "scale": 1}).keep_rects({"x": 0, "y": 0, "width": 1, "height": 1}))
 
 
 if __name__ == "__main__":

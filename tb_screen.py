@@ -284,6 +284,25 @@ def square_corners(rows, channels, corners, radius=CORNER_RADIUS, margin=CORNER_
                 rows[y][x * channels:(x + 1) * channels] = pixel
 
 
+def white_outside(rows, channels, keep, scale=1):
+    """Paint white, in place, every pixel that is not in one of the rectangles `keep`. A rectangle is
+    (x, y, width, height) in points from the top left of the picture, and `scale` is pixels per point.
+    What is outside the window and its popups is the desktop or another program, not Thunderbird (#30)."""
+    height, width = len(rows), len(rows[0]) // channels
+    boxes = []
+    for x, y, w, h in keep:
+        boxes.append((max(math.floor(x * scale), 0), max(math.floor(y * scale), 0),
+                      min(math.ceil((x + w) * scale), width), min(math.ceil((y + h) * scale), height)))
+    white = bytes([255] * channels)
+    for y in range(height):
+        spans = sorted((x0, x1) for x0, y0, x1, y1 in boxes if y0 <= y < y1 and x1 > x0)
+        row, at = rows[y], 0
+        for x0, x1 in spans + [(width, width)]:
+            for x in range(at, max(min(x0, width), at)):
+                row[x * channels:(x + 1) * channels] = white
+            at = max(at, x1)
+
+
 def capture_macos(rect, scale=1, run=subprocess.run):
     """The PNG bytes of a part of the screen, at scale 1. `rect` is (x, y, width,
     height) in screen points. On a Retina screen the capture has `scale` pixels for
@@ -341,15 +360,19 @@ def capture_windows(rect, scale=1, run=subprocess.run):
         os.rmdir(folder)
 
 
-def screen_shot(path, rect, scale, outline, color, line, platform=None, run=subprocess.run, corners=()):
+def screen_shot(path, rect, scale, outline, color, line, platform=None, run=subprocess.run, corners=(), keep=None):
     """Save a screen capture of `rect` (screen points) to `path`, with a frame drawn on
     `outline` (pixels of the picture) if there is one. `corners` are the window corners that
-    the picture touches: they are squared (see square_corners). Returns (width, height)."""
+    the picture touches: they are squared (see square_corners). `keep` is a list of rectangles
+    (x, y, width, height), in points from the top left of the picture: everything else is painted
+    white, because it is not Thunderbird (see white_outside). Returns (width, height)."""
     require_capture(platform)
     capture = capture_windows if (platform or sys.platform) == "win32" else capture_macos
     width, height, channels, rows = read_png(capture(rect, scale, run))
     if corners:
         square_corners(rows, channels, corners)
+    if keep:
+        white_outside(rows, channels, keep)  # the capture is at scale 1 already: a pixel is a point
     if outline:
         draw_outline(rows, channels, outline, hex_color(color), line)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
