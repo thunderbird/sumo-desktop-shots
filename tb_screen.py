@@ -113,40 +113,42 @@ def bring_to_front(pid, run=subprocess.run, sleep=time.sleep, platform=None):
 def hide_other_apps(pid, run=subprocess.run, platform=None):
     """macOS: hide every other program that shows windows, so that nothing of the person's work is
     on the screen behind Thunderbird when a picture is taken (#30). The front program does not change,
-    so an open popup menu stays open. Returns the names that were hidden, for show_apps. Other systems:
-    nothing is hidden, and the list is empty."""
+    so an open popup menu stays open. Returns the process IDs that were hidden, for show_apps. Other
+    systems: nothing is hidden, and the list is empty.
+
+    A program is found by its process ID, not by its name: two programs can have one name (Firefox and
+    Firefox Nightly are both "firefox"), and a name would hide only one of them."""
     if (platform or sys.platform) != "darwin":
         return []
-    # The names and the IDs are read first, as plain lists: the list of programs that show windows
-    # changes while they are hidden, and a loop over it would fail.
-    script = (
-        'tell application "System Events"\n'
-        "set pids to unix id of (every application process whose visible is true and background only is false)\n"
-        "set names to name of (every application process whose visible is true and background only is false)\n"
-        "set done_names to {}\n"
-        "repeat with i from 1 to count of pids\n"
-        f"if (item i of pids) is not {int(pid)} then\n"
-        "set visible of application process (item i of names) to false\n"
-        "set end of done_names to item i of names\n"
-        "end if\n"
-        "end repeat\n"
-        "set AppleScript's text item delimiters to linefeed\n"
-        "return done_names as text\n"
-        "end tell")
-    done = run(["osascript", "-e", script], capture_output=True, text=True, check=False)
+    # Two steps. The IDs are read first, as a plain list, because the list of programs that show windows
+    # changes while they are hidden. If hiding fails half way, everything that was read is shown again.
+    listing = ('tell application "System Events"\n'
+               "set pids to unix id of (every application process whose visible is true and background only is false)\n"
+               "set AppleScript's text item delimiters to linefeed\n"
+               "return pids as text\n"
+               "end tell")
+    done = run(["osascript", "-e", listing], capture_output=True, text=True, check=False)
     if done.returncode != 0:
         raise RuntimeError(f"other programs could not be hidden: {(done.stderr or '').strip()}")
-    return [name for name in (done.stdout or "").splitlines() if name.strip()]
+    others = [int(line) for line in (done.stdout or "").split() if line.strip().isdigit() and int(line) != int(pid)]
+    lines = ['tell application "System Events"']
+    for one in others:
+        lines.append(f"try\nset visible of (first application process whose unix id is {one}) to false\nend try")
+    lines.append("end tell")
+    done = run(["osascript", "-e", "\n".join(lines)], capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        show_apps(others, run, platform)
+        raise RuntimeError(f"other programs could not be hidden: {(done.stderr or '').strip()}")
+    return others
 
 
-def show_apps(names, run=subprocess.run, platform=None):
+def show_apps(pids, run=subprocess.run, platform=None):
     """Show the programs that hide_other_apps hid. Does nothing for an empty list."""
-    if (platform or sys.platform) != "darwin" or not names:
+    if (platform or sys.platform) != "darwin" or not pids:
         return
     lines = ['tell application "System Events"']
-    for name in names:
-        quoted = name.replace("\\", "\\\\").replace('"', '\\"')
-        lines.append(f'try\nset visible of application process "{quoted}" to true\nend try')
+    for one in pids:
+        lines.append(f"try\nset visible of (first application process whose unix id is {int(one)}) to true\nend try")
     lines.append("end tell")
     run(["osascript", "-e", "\n".join(lines)], capture_output=True, text=True, check=False)
 

@@ -338,23 +338,38 @@ class HideOtherAppsTests(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, code, stdout, "")
         return run, calls
 
-    def test_the_names_that_were_hidden_come_back_for_show_apps(self):
-        run, calls = self.fake_run("Slack\nT3 Code\n")
-        self.assertEqual(s.hide_other_apps(123, run, "darwin"), ["Slack", "T3 Code"])
-        self.assertIn("is not 123", calls[0][2])  # the Thunderbird of the run stays
-        self.assertNotIn("set hidden", calls[0][2])  # "hidden" is reserved in AppleScript
-        self.assertNotIn("repeat with p in", calls[0][2])  # the live list changes while programs are hidden
+    def test_the_process_ids_that_were_hidden_come_back_for_show_apps(self):
+        run, calls = self.fake_run("501\n123\n777\n")
+        self.assertEqual(s.hide_other_apps(123, run, "darwin"), [501, 777])  # not the Thunderbird of the run
+        self.assertEqual(len(calls), 2)  # one call reads the IDs, one hides
+        hide = calls[1][2]
+        self.assertIn("unix id is 501", hide)  # by ID: Firefox and Firefox Nightly share a name
+        self.assertIn("unix id is 777", hide)
+        self.assertNotIn("unix id is 123", hide)
 
-    def test_show_apps_shows_each_name(self):
+    def test_a_failure_half_way_shows_everything_again(self):
+        answers = iter([subprocess.CompletedProcess([], 0, "501\n777\n", ""), subprocess.CompletedProcess([], 1, "", "boom"),
+                        subprocess.CompletedProcess([], 0, "", "")])
+        sent = []
+
+        def run(cmd, **kw):
+            sent.append(cmd[2])
+            return next(answers)
+        with self.assertRaisesRegex(RuntimeError, "could not be hidden: boom"):
+            s.hide_other_apps(1, run, "darwin")
+        self.assertIn("unix id is 501) to true", sent[2])
+        self.assertIn("unix id is 777) to true", sent[2])
+
+    def test_show_apps_shows_each_process_id(self):
         run, calls = self.fake_run()
-        s.show_apps(["Slack", 'Odd "name"'], run, "darwin")
-        self.assertIn('application process "Slack"', calls[0][2])
-        self.assertIn('Odd \\"name\\"', calls[0][2])
+        s.show_apps([501, 777], run, "darwin")
+        self.assertIn("unix id is 501", calls[0][2])
+        self.assertIn("unix id is 777", calls[0][2])
 
     def test_nothing_is_hidden_on_another_system(self):
-        run, calls = self.fake_run("Slack")
+        run, calls = self.fake_run("501")
         self.assertEqual(s.hide_other_apps(1, run, "win32"), [])
-        s.show_apps(["Slack"], run, "linux")
+        s.show_apps([501], run, "linux")
         self.assertEqual(calls, [])
 
     def test_a_failure_says_so(self):

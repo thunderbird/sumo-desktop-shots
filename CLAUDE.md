@@ -52,7 +52,7 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
   - `uv run python test_tb_run.py` (105)
   - `uv run python test_tb_record.py` (22)
   - `uv run python test_md_to_feature.py` (23)
-  - `uv run python test_tb_screen.py` (34)
+  - `uv run python test_tb_screen.py` (35)
   - `uv run python test_kb_post.py` (20)
   - `uv run python test_sumo_gallery.py` (28)
   - `uv run python test_make_chrome_addon.py` (6)
