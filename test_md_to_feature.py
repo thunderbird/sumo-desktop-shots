@@ -214,6 +214,13 @@ class Main(unittest.TestCase):
 
 
 
+class EscapedHashTests(unittest.TestCase):
+    """A backslash before # keeps GitHub from linking #2 as an issue (#32)."""
+
+    def test_escaped_hash_is_read_as_hash(self):
+        self.assertEqual(m.items("1. Click {menu Subject \\#2}, then {menu From}\n2. Type \"a\" in the \"contains \\#2\" field\n"),
+                         ["Click {menu Subject #2}, then {menu From}", 'Type "a" in the "contains #2" field'])
+
 class OneListTests(unittest.TestCase):
     """One list in one file or comment, not more (#32)."""
 
