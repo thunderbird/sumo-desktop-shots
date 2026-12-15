@@ -106,6 +106,18 @@ class FeatureText(unittest.TestCase):
         self.assertIn("with profile temporary\n", m.feature_text("1. Click {button A}.\n")[0])
 
 
+class WindowPicture(unittest.TestCase):
+    def test_take_a_picture_of_the_window_is_a_step(self):
+        for text in ("Take a picture of the whole window", "Take a screenshot of the window."):
+            self.assertEqual(m.steps_of(m.items(f"1. {text}")[0]),
+                             ["I take a picture of the window"])
+
+    def test_the_file_checks_with_the_runner(self):
+        text, count, todo = m.feature_text("1. Click {button OK}\n2. Take a picture of the whole window\n")
+        self.assertEqual((count, todo), (2, 0))
+        tb_run.parse_feature(text)
+
+
 class Sources(unittest.TestCase):
     def test_issue_references(self):
         self.assertEqual(m.issue_api_path("thunderbird/sumo-desktop-shots#12"), "repos/thunderbird/sumo-desktop-shots/issues/12")

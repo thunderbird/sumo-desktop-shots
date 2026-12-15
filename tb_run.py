@@ -96,6 +96,7 @@ VERBS = [
     ("type", re.compile(rf"I type {QUOTED} into {QUOTED}$")),
     ("press", re.compile(rf"I press {QUOTED}$")),
     ("choose", re.compile(rf'I choose {QUOTED} from the {QUOTED} menu$')),
+    ("window", re.compile(r"I take a picture of the (?:whole )?window$")),
 ]
 VERB_HELP = [
     "Thunderbird is started with profile NAME",
@@ -104,6 +105,7 @@ VERB_HELP = [
     'I type "TEXT" into "FIELD"',
     'I press "KEY" (a key, or a shortcut such as Ctrl+2)',
     'I choose "ITEM" from the "MENU" menu',
+    "I take a picture of the window (all of the current window, scaled to fit 620 pixels)",
     "or a value as SUMO markup: {button X}, {menu X}, {pref X}, {key Ctrl+2}",
 ]
 
@@ -403,7 +405,8 @@ def shot_plan(feature, path, locale="en-US"):
                 continue
             n += 1
             # A type step is named after the field, not the text.
-            label = slug(f"{step.kind} {step.args[1] if step.kind == 'type' else step.args[0]}")
+            label = slug("window" if step.kind == "window" else
+                         f"{step.kind} {step.args[1] if step.kind == 'type' else step.args[0]}")
             # "after" would sort before "before" in a folder, so the after shot is "then-after".
             for phase in ("before", "then-after"):
                 plan.append((os.path.join(folder, f"{n:02d}-{phase}-{label}.png"), step))
@@ -619,6 +622,18 @@ for (const { doc, ox, oy } of documents()) {
     if (!t || found.some((f) => f.el == t)) continue;
     if (role != 'menuitem' && !isShown(t)) continue;
     found.push({ el: t, ox, oy });
+  }
+}
+// The buttons of a dialog window (OK, Cancel) are in the dialog's own shadow tree: ask the dialog (#31).
+if (role == 'click') {
+  for (const { doc, ox, oy } of documents()) {
+    for (const dlg of doc.querySelectorAll('dialog')) {
+      if (typeof dlg.getButton != 'function') continue;
+      for (const kind of ['accept', 'cancel', 'extra1', 'extra2', 'help', 'disclosure']) {
+        const b = dlg.getButton(kind);
+        if (b && matches(b) && isShown(b) && !found.some((f) => f.el == b)) found.push({ el: b, ox, oy });
+      }
+    }
   }
 }
 // A field with no label of its own, such as the text box after "contains" in Filter Rules: it is
@@ -1149,6 +1164,16 @@ class Runner:
         return [(r["x"] - crop["x"], r["y"] - crop["y"], r["width"], r["height"])
                 for r in [data["window"]] + list(data.get("popups", []))]
 
+    def popup_open(self):
+        """True if a popup is open in the current window. False if the window has gone: a click on OK
+        closes its window, and a question to a closed window fails (#31)."""
+        try:
+            return bool(self.tb.m.js(POPUP_JS))
+        except RuntimeError as e:
+            if "discarded" in str(e) or "no such window" in str(e).lower():
+                return False
+            raise
+
     def window_size(self):
         return self.tb.m.js("return [window.innerWidth, window.innerHeight]")
 
@@ -1195,6 +1220,12 @@ class Runner:
             raise MenuClosed("the menu that the last step opened has closed. A change of the front program "
                              "(a click in another program, a notification) closes a menu")
         self.remember_windows()
+        if kind == "window":
+            # A picture of all of the window, before and after alike: there is nothing to do (#31).
+            self.window_shot(before)
+            self.window_shot(after)
+            self.menu_was_open = False
+            return
         if kind == "click":
             box = self.locate(args[0])
         elif kind == "folder":
@@ -1232,9 +1263,14 @@ class Runner:
         else:
             m.js(CHOOSE_JS)
         time.sleep(self.settle)
-        # No window opens while a menu is open: the menu item comes first. So do not wait then (#29).
-        waits = kind in ("click", "folder", "choose") and not m.js(POPUP_JS)
-        if self.follow_windows(timeout=12 if waits else 0):
+        # First a short look at the list of windows, with no question to the old window: while a prompt
+        # window is open, every question to the old window waits for ever (#29, #31). Then, if no menu is
+        # open (no window opens while a menu is open), wait longer for a window that is slow to open.
+        clicks = kind in ("click", "folder", "choose")
+        changed = self.follow_windows(timeout=1.5 if clicks else 0)
+        if not changed and clicks and not self.popup_open():
+            changed = self.follow_windows(timeout=10)
+        if changed:
             # The next picture is of another window: all of it, scaled to fit 620 pixels each way.
             self.window_shot(after)
             self.menu_was_open = False

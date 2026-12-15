@@ -25,6 +25,7 @@ Write each item as a short sentence that uses the markup of SUMO articles:
     5. Choose {menu Settings} from the {menu Tools} menu.
     6. Click {menu ☰}, then {menu Settings}.
     7. Click {folder ACCOUNT}.
+    8. Take a picture of the whole window.
 
 A {folder X} is a folder or an account in the folder pane. X is the name of the row, or
 ACCOUNT for the first account, or ACCOUNT 2 for the second. (This markup is only for
@@ -49,6 +50,7 @@ TOKEN = rf"(?:{MARKUP}|{QUOTED})"
 KEYS = rf"(?:\{{key [^{{}}]*\}}(?:\+\{{key [^{{}}]*\}})*|{QUOTED})"
 NOUNS = r"(?:button|icon|menu|tab|link|field|option|item|checkbox|setting)"
 
+WINDOW = re.compile(r"^(?:take|make)\s+a\s+(?:picture|screenshot)\s+of\s+the\s+(?:whole\s+)?window$", re.I)
 PRESS = re.compile(rf"^(?:press|hit)\s+({KEYS})$", re.I)
 TYPE = re.compile(rf"^(?:type|enter)\s+({QUOTED})\s+(?:in|into)\s+(?:the\s+)?({TOKEN})(?:\s+{NOUNS})?$", re.I)
 CHOOSE = re.compile(rf"^(?:choose|select|click)\s+(?:the\s+)?({TOKEN})\s+from\s+the\s+({TOKEN})\s+menu$", re.I)
@@ -70,6 +72,8 @@ def items(markdown):
 
 def steps_of(text):
     """The step texts (without a keyword) for one item, or [] if it is not a step."""
+    if WINDOW.match(text):
+        return ["I take a picture of the window"]
     if m := PRESS.match(text):
         return [f"I press {m.group(1)}"]
     if m := TYPE.match(text):

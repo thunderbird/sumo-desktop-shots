@@ -1144,8 +1144,52 @@ class NthMatchTests(unittest.TestCase):
         self.assertIn("said.has(list.getAttribute('label'))", tb_run.LOCATE_JS)
         self.assertIn("if (nth > 1) found.unshift(...found.splice(nth - 1, 1));", tb_run.LOCATE_JS)
 
+    def test_the_buttons_of_a_dialog_are_asked_of_the_dialog(self):
+        self.assertIn("dlg.getButton(kind)", tb_run.LOCATE_JS)
+
     def test_an_item_of_a_closed_list_counts_only_if_the_list_shows_it(self):
         self.assertIn("return list && list.selectedItem == t ? list : null;", tb_run.LOCATE_JS)
+
+
+class ClosedWindowTests(unittest.TestCase):
+    def runner(self, js):
+        return tb_run.Runner(types.SimpleNamespace(m=types.SimpleNamespace(js=js)), {}, {}, "out", say=lambda m: None)
+
+    def test_a_question_to_a_window_that_has_gone_means_no_popup(self):
+        def js(script, *args):
+            raise RuntimeError("WebDriver:ExecuteScript: Browsing context has been discarded")
+        self.assertFalse(self.runner(js).popup_open())
+
+    def test_another_error_is_not_hidden(self):
+        def js(script, *args):
+            raise RuntimeError("something else")
+        with self.assertRaisesRegex(RuntimeError, "something else"):
+            self.runner(js).popup_open()
+
+    def test_an_open_popup_is_true(self):
+        self.assertTrue(self.runner(lambda *a: {"x": 0, "y": 0, "scale": 1}).popup_open())
+
+
+class WindowStepTests(unittest.TestCase):
+    def test_a_picture_of_the_window_is_a_step(self):
+        feature = tb_run.parse_feature(
+            "Feature: F\n  Scenario: S\n    Given Thunderbird is started with profile temporary\n"
+            "    When I take a picture of the whole window\n    And I take a picture of the window\n")
+        kinds = [(s.kind, s.args) for s in feature.scenarios[0].steps]
+        self.assertEqual(kinds[1:], [("window", ()), ("window", ())])
+
+    def test_its_pictures_are_named_window(self):
+        feature = tb_run.parse_feature(
+            "Feature: F\n  Scenario: S\n    Given Thunderbird is started with profile temporary\n"
+            "    When I take a picture of the window\n")
+        names = [os.path.basename(n) for n, _ in tb_run.shot_plan(feature, "f.feature")]
+        self.assertEqual(names, ["01-before-window.png", "01-then-after-window.png"])
+
+    def test_after_a_click_the_windows_are_looked_at_before_any_question_to_the_old_window(self):
+        # While a prompt window is open, a question to the old window waits for ever.
+        source = open(tb_run.__file__, encoding="utf-8").read()
+        body = source[source.index("        clicks = kind in"):source.index("        if changed:")]
+        self.assertLess(body.index("self.follow_windows(timeout=1.5"), body.index("self.popup_open()"))
 
 
 if __name__ == "__main__":

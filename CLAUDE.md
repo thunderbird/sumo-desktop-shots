@@ -50,9 +50,9 @@ keeps the linter, the web app and the string tools. `README.md` lists the files.
 - Tests (they run in CI and need no Thunderbird):
   - `uv run python test_tb_shot.py` (85)
   - `uv run python test_walk.py` (39)
-  - `uv run python test_tb_run.py` (114)
+  - `uv run python test_tb_run.py` (121)
   - `uv run python test_tb_record.py` (22)
-  - `uv run python test_md_to_feature.py` (23)
+  - `uv run python test_md_to_feature.py` (25)
   - `uv run python test_tb_screen.py` (40)
   - `uv run python test_kb_post.py` (20)
   - `uv run python test_sumo_gallery.py` (28)
