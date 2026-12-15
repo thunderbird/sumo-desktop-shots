@@ -557,7 +557,7 @@ const [ids, role, menuIds, texts, nth] = arguments;
 const wanted = new Set(ids.map((i) => i[0]));
 const menus = new Set((menuIds || []).map((i) => i[0]));
 const said = new Set(texts);
-const CLICKABLE = 'button, toolbarbutton, a, menuitem, menulist, [role=button], [role=tab], tab, input[type=button], input[type=submit]';
+const CLICKABLE = 'button, toolbarbutton, a, .text-link, menuitem, menulist, [role=button], [role=tab], tab, input[type=button], input[type=submit]';
 // The text a person reads on an element. A title may end with a shortcut: "Address Book (Ctrl+2)".
 function words(el) {
   const out = [];
@@ -1190,7 +1190,8 @@ class Runner:
         m = self.tb.m
         if self.windows is None:
             self.remember_windows()
-        deadline = time.time() + timeout
+        started = time.time()
+        deadline = started + timeout
         while True:
             now = list(m.cmd("WebDriver:GetWindowHandles"))
             new = [h for h in now if h not in self.windows]
@@ -1208,7 +1209,7 @@ class Runner:
             if new:
                 self.tb.wait_for(WINDOW_READY_JS, timeout=10)
                 time.sleep(self.settle)
-                self.say("  note: this step opened a window. The next steps work in it")
+                self.say(f"  note: this step opened a window ({time.time() - started:.1f} s). The next steps work in it")
             else:
                 self.say("  note: a window closed. The next steps work in the one before")
             return True
@@ -1265,11 +1266,13 @@ class Runner:
         time.sleep(self.settle)
         # First a short look at the list of windows, with no question to the old window: while a prompt
         # window is open, every question to the old window waits for ever (#29, #31). Then, if no menu is
-        # open (no window opens while a menu is open), wait longer for a window that is slow to open.
+        # open (no window opens while a menu is open), wait a little longer for a window that is slow to
+        # open. A window opened in 0.8 s on 2026-12-14, so 3.5 s in all is enough, and a click that
+        # opens nothing costs 3.5 s, not 12.
         clicks = kind in ("click", "folder", "choose")
         changed = self.follow_windows(timeout=1.5 if clicks else 0)
         if not changed and clicks and not self.popup_open():
-            changed = self.follow_windows(timeout=10)
+            changed = self.follow_windows(timeout=2)
         if changed:
             # The next picture is of another window: all of it, scaled to fit 620 pixels each way.
             self.window_shot(after)

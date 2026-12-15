@@ -1144,6 +1144,14 @@ class NthMatchTests(unittest.TestCase):
         self.assertIn("said.has(list.getAttribute('label'))", tb_run.LOCATE_JS)
         self.assertIn("if (nth > 1) found.unshift(...found.splice(nth - 1, 1));", tb_run.LOCATE_JS)
 
+    def test_a_text_link_counts_as_clickable(self):
+        self.assertIn(".text-link", tb_run.LOCATE_JS)  # See execution order in Filter Rules (#31)
+
+    def test_a_click_that_opens_nothing_costs_a_few_seconds_not_twelve(self):
+        source = open(tb_run.__file__, encoding="utf-8").read()
+        self.assertIn("changed = self.follow_windows(timeout=2)", source)
+        self.assertNotIn("follow_windows(timeout=10)", source)
+
     def test_the_buttons_of_a_dialog_are_asked_of_the_dialog(self):
         self.assertIn("dlg.getButton(kind)", tb_run.LOCATE_JS)
 
