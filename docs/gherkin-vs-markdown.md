@@ -14,12 +14,12 @@ The right column is the real output of `md_to_feature.py` (2026-12-14).
 | Type text in a field | `1. Type "Family" in the "Filter name" field.` | `And I type "Family" into "Filter name"` |
 | Press keys | `1. Press {key Ctrl}+{key 2}.` | `And I press {key Ctrl}+{key 2}` |
 | Click a folder or account | `1. Click {folder ACCOUNT}.` | `And I click {folder ACCOUNT}` |
-| Click the second match of a name | `1. Click {button + #2}` | `And I click {button + #2}` |
+| Click the second match of a name | ``1. Click {button + `#2`}`` | `And I click {button + #2}` |
 | Take a picture of the whole window | `1. Take a picture of the whole window.` | `And I take a picture of the window` |
 | Open a space (Mail, Address Book, Calendar, Tasks, Settings) | `1. Click {button Calendar}.` | `And I click {button Calendar}` |
 | Open the compose window | `1. Click {button Compose a new message}.` | `And I click {button Compose a new message}` |
 | Click a radio button | `1. Click {button Match any of the following}.` | `And I click {button Match any of the following}` |
-| Click the second item with the same name | `1. Click {button Go to Today `#2`}.` | `And I click {button Go to Today #2}` |
+| Click the second item with the same name | ``1. Click {button Go to Today `#2`}.`` | `And I click {button Go to Today #2}` |
 | Type in a field of a dialog | `1. Type "Lunch" in the "Title" field.` | `And I type "Lunch" into "Title"` |
 | Anything else | any other numbered item | a comment that starts with `TODO`, so that you can fix it by hand |
 
