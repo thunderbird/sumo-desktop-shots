@@ -520,6 +520,16 @@ WINDOW = (1280, 800)  # wide enough for the address book editor; the shots are a
 # place of the document in the window, because a tab's browser is a boundary
 # that window.frameElement does not cross.
 DOCS_JS = """
+// Every match of a selector in a document and in the shadow trees of its elements (the categories of
+// the Add-ons Manager are in one, #32). A custom element keeps its parts there.
+function deepAll(root, selector, depth = 0) {
+  const found = [...root.querySelectorAll(selector)];
+  if (depth > 4) return found;
+  for (const host of root.querySelectorAll('*')) {
+    if (host.shadowRoot) found.push(...deepAll(host.shadowRoot, selector, depth + 1));
+  }
+  return found;
+}
 function documents() {
   const found = [];
   const walk = (doc, ox, oy, depth) => {
@@ -573,7 +583,7 @@ const [ids, role, menuIds, texts, nth] = arguments;
 const wanted = new Set(ids.map((i) => i[0]));
 const menus = new Set((menuIds || []).map((i) => i[0]));
 const said = new Set(texts);
-const CLICKABLE = 'button, toolbarbutton, a, .text-link, menuitem, menulist, [role=button], [role=tab], tab, radio, input[type=button], input[type=submit]';
+const CLICKABLE = 'button, toolbarbutton, a, .text-link, menuitem, menulist, [role=button], [role=tab], [role=treeitem], tab, radio, input[type=button], input[type=submit]';
 // The text a person reads on an element. A title may end with a shortcut: "Address Book (Ctrl+2)".
 function words(el) {
   const out = [];
@@ -642,7 +652,7 @@ function matches(el) {
 const found = [];
 for (const { doc, ox, oy } of documents()) {
   const kinds = role == 'click' ? CLICKABLE + ', menu, [onclick], [role=link]' : role == 'field' ? 'label, input, textarea, search-textbox, moz-input-search' : 'menuitem, menu';
-  for (const el of doc.querySelectorAll(`[data-l10n-id], ${kinds}`)) {
+  for (const el of deepAll(doc, `[data-l10n-id], ${kinds}`)) {
     if (!matches(el)) continue;
     const t = target(el, doc);
     if (!t || found.some((f) => f.el == t)) continue;
@@ -858,7 +868,7 @@ return out;
 INSPECT_JS = DOCS_JS + """
 const out = [], seen = new Map();
 for (const { doc } of documents()) {
-  for (const el of doc.querySelectorAll('*')) {
+  for (const el of deepAll(doc, '*')) {
     if (!isShown(el)) continue;
     const popup = el.closest('menupopup, panel');
     if (popup && popup.state != 'open') continue;

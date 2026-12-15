@@ -34,6 +34,8 @@ Rules:
 
 ## Names that `inspect` found (2026-12-14)
 
+A name inside a shadow tree (the Add-ons categories) and a tree row (the account tree) were missing at first. Both are found now (#32).
+
 `uv run tb_run.py inspect --app APP FILE.feature --after N` ran in each window below. The clicks that open a
 window ran as steps. The other names were only found, not yet used in a step.
 
@@ -42,8 +44,8 @@ window ran as steps. The other names were only found, not yet used in a step.
 - **Tasks tab:** `New Task` (`New Task #2` is in the task list), the filter buttons `Current Tasks`, `Today`, `Next Seven Days`, `Not Started Tasks`, `Overdue Tasks`, `Completed Tasks`, `Incomplete Tasks`, `All`, and `Filter tasks` (a field).
 - **New Event window** (`Click {button New Event}` in the Calendar tab): fields `Title`, `Location`, drop-down lists `Does not repeat`, `No reminder`, `None` (the category), buttons `Save and Close`, `Invite Attendees`, `Privacy`, `Attach`, `Delete`, and the tabs `Description`, `Attachments`, `Attendees`.
 - **Settings tab:** buttons such as `Add…`, `Edit defaults…`, `Manage languages…`, `Customize fonts…`, `Return Receipts…`, `Connection options…`, `Offline…`, `Advanced settings`, radio buttons such as `Always ask me where to save files`, `Immediately when opened`, `A new tab`, `Email only`, and `Accounts` and `Add-ons and Themes` at the bottom of the sidebar. The settings of one pane show at once, so a few names repeat.
-- **Account Settings tab** (`Click {button Settings}`, then `Click {button Accounts}`): `Add Account`, `Set as Default`, `Delete`, `Reset color`, `Choose…`, `Edit Card…`, `Edit outgoing server…`, `Manage Identities…`, and the fields `Account Name`, `Your Name`, `Email Address`, `Reply-to Address`, `Organization`, `Signature text`. Inspect does not list the rows of the account tree on the left (Server Settings, Copies & Folders, and so on).
-- **Add-ons Manager tab** (`Click {button Settings}`, then `Click {button Add-ons and Themes}`): `Find more add-ons`, `Search addons.thunderbird.net` (a field), `Privacy Policy`, `Add-ons Support`, `Thunderbird Settings`. Inspect does not list the categories on the left (Extensions, Themes) or the gear menu of the list.
+- **Account Settings tab** (`Click {button Settings}`, then `Click {button Accounts}`): `Add Account`, `Set as Default`, `Delete`, `Reset color`, `Choose…`, `Edit Card…`, `Edit outgoing server…`, `Manage Identities…`, and the fields `Account Name`, `Your Name`, `Email Address`, `Reply-to Address`, `Organization`, `Signature text`. The account tree on the left has the rows `Server Settings`, `Copies & Folders`, `Composition & Addressing`, `Manage spam`, `Synchronization & Storage`, `End-To-End Encryption`, `Return Receipts`, and `Outgoing Server`, `Disk Space` and the `Local Folders` account. Click a row with `Click {button Server Settings}` (a row can be a `{menu ...}` or `{button ...}` in the step, the kind word does not matter).
+- **Add-ons Manager tab** (`Click {button Settings}`, then `Click {button Add-ons and Themes}`): `Find more add-ons`, `Search addons.thunderbird.net` (a field), `Privacy Policy`, `Add-ons Support`, `Thunderbird Settings`. The categories on the left are `Recommendations`, `Extensions`, `Themes`, and the gear is `Tools for all add-ons`.
 - **Compose window:** `Send`, `Save`, `Attach`, `Contacts`, `Encrypt`, `Spelling`, `Show Cc Field`, `Show Bcc Field`, `To`, `Subject`, `Message body`.
 
 Things to know when you write a step from this list:
