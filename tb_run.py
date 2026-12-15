@@ -573,7 +573,7 @@ const [ids, role, menuIds, texts, nth] = arguments;
 const wanted = new Set(ids.map((i) => i[0]));
 const menus = new Set((menuIds || []).map((i) => i[0]));
 const said = new Set(texts);
-const CLICKABLE = 'button, toolbarbutton, a, .text-link, menuitem, menulist, [role=button], [role=tab], tab, input[type=button], input[type=submit]';
+const CLICKABLE = 'button, toolbarbutton, a, .text-link, menuitem, menulist, [role=button], [role=tab], tab, radio, input[type=button], input[type=submit]';
 // The text a person reads on an element. A title may end with a shortcut: "Address Book (Ctrl+2)".
 function words(el) {
   const out = [];
@@ -850,7 +850,7 @@ return out;
 # with a short text of their own. Items of a closed popup are left out. "pointer" is true for an element
 # that the pointer shows as clickable, or that has a click handler.
 INSPECT_JS = DOCS_JS + """
-const out = [], seen = new Set();
+const out = [], seen = new Map();
 for (const { doc } of documents()) {
   for (const el of doc.querySelectorAll('*')) {
     if (!isShown(el)) continue;
@@ -863,10 +863,12 @@ for (const { doc } of documents()) {
     }
     if (!text && el.childElementCount == 0) text = (el.textContent || '').trim().replace(/\\s+/g, ' ');
     text = text.replace(/ \\([^)]*\\)$/, '');  // a shortcut at the end: "Show Cc Field (Cmd+Shift+C)"
-    if (!text || text.length > 80 || seen.has(text)) continue;
-    seen.add(text);
+    if (!text || text.length > 80) continue;
+    // The same text twice (two rows of a filter): the second is "From #2", as a step writes it.
+    const nth = (seen.get(text) || 0) + 1;
+    seen.set(text, nth);
     const win = el.ownerDocument.defaultView;
-    out.push({ text, tag: el.localName, id: el.id || '', cls: String(el.className || '').slice(0, 30),
+    out.push({ text: nth > 1 ? text + ' #' + nth : text, nth, tag: el.localName, id: el.id || '', cls: String(el.className || '').slice(0, 30),
                pointer: el.hasAttribute('onclick') || !!(win && win.getComputedStyle(el).cursor == 'pointer') });
   }
 }
@@ -1478,7 +1480,7 @@ def inspect_lines(runner, items):
         how = []
         for role in ("click", "field"):
             try:
-                found = runner.tb.m.js(LOCATE_JS, [], role, None, [text], 1)
+                found = runner.tb.m.js(LOCATE_JS, [], role, None, [text.rsplit(" #", 1)[0]], item.get("nth", 1))
             except RuntimeError:
                 found = None
             if found:
