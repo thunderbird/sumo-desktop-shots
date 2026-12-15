@@ -548,7 +548,7 @@ const [ids, role, menuIds, texts] = arguments;
 const wanted = new Set(ids.map((i) => i[0]));
 const menus = new Set((menuIds || []).map((i) => i[0]));
 const said = new Set(texts);
-const CLICKABLE = 'button, toolbarbutton, a, menuitem, [role=button], [role=tab], tab, input[type=button], input[type=submit]';
+const CLICKABLE = 'button, toolbarbutton, a, menuitem, menulist, [role=button], [role=tab], tab, input[type=button], input[type=submit]';
 // The text a person reads on an element. A title may end with a shortcut: "Address Book (Ctrl+2)".
 function words(el) {
   const out = [];
@@ -588,7 +588,9 @@ function target(el, doc) {
     // popup. A click on it does nothing. The list is the target (#29).
     const list = t && t.localName == 'menuitem' && t.parentElement && t.parentElement.state != 'open'
       && t.closest('menulist');
-    return list || inner || t;
+    // A submenu in an open popup (Local Folders in the folder list) is a menu, not a menuitem.
+    const open = el.localName == 'menu' && el.parentElement && el.parentElement.state == 'open' ? el : null;
+    return list || inner || open || t;
   }
   if (role == 'field') return fieldOf(el, doc);
   return menuOk(el) ? el : null;
@@ -600,7 +602,7 @@ function matches(el) {
 // one is used, so the same file picks the same element each time.
 const found = [];
 for (const { doc, ox, oy } of documents()) {
-  const kinds = role == 'click' ? CLICKABLE : role == 'field' ? 'label, input, textarea, search-textbox, moz-input-search' : 'menuitem, menu';
+  const kinds = role == 'click' ? CLICKABLE + ', menu' : role == 'field' ? 'label, input, textarea, search-textbox, moz-input-search' : 'menuitem, menu';
   for (const el of doc.querySelectorAll(`[data-l10n-id], ${kinds}`)) {
     if (!matches(el)) continue;
     const t = target(el, doc);
@@ -796,6 +798,9 @@ CLICK_EL_JS = """
 const el = window.__tbRun.el;
 const win = el.ownerDocument.defaultView;
 win.setTimeout(() => {
+  // A submenu (Local Folders in the folder list) opens with its own function: a click on it
+  // does nothing, and a real click lands on the window under the popup (#29).
+  if (el.localName == 'menu' && el.openMenu) { el.openMenu(true); return; }
   for (const type of ['mousedown', 'mouseup', 'click']) {
     el.dispatchEvent(new win.MouseEvent(type, { bubbles: true, cancelable: true, view: win, button: 0, detail: 1 }));
   }
@@ -954,10 +959,14 @@ class Runner:
             ids, missing = [], e  # not a Thunderbird string: it may be a button of a web page
         menu_ids = label_ids(self.labels, menu) if menu else None
         texts = sorted({self.strings[i] for i in ids if i in self.strings})
+        if not ids:
+            # Not a Thunderbird string, such as the name of a folder that a person made: match the
+            # text on the element itself (#29). A web page button is looked for after that.
+            texts = [" ".join(text.split())]
         found = None
         deadline = time.time() + 10
         while time.time() < deadline:
-            found = self.tb.m.js(LOCATE_JS, ids, role, menu_ids, texts) if ids else None
+            found = self.tb.m.js(LOCATE_JS, ids, role, menu_ids, texts)
             if found:
                 if found.get("matches", 1) > 1:
                     self.say(f"  note: {found['matches']} elements match \"{text}\"; using {found['id']} "
@@ -1161,7 +1170,9 @@ class Runner:
         else:
             m.js(CHOOSE_JS)
         time.sleep(self.settle)
-        if self.follow_windows(timeout=12 if kind in ("click", "folder", "choose") else 0):
+        # No window opens while a menu is open: the menu item comes first. So do not wait then (#29).
+        waits = kind in ("click", "folder", "choose") and not m.js(POPUP_JS)
+        if self.follow_windows(timeout=12 if waits else 0):
             # The next picture is of another window: all of it, scaled to fit 620 pixels each way.
             self.window_shot(after)
             self.menu_was_open = False

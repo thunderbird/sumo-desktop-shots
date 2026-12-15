@@ -1066,6 +1066,7 @@ class WindowPictureTests(unittest.TestCase):
         # The locator names the list, not its shown item, and marks it for a real click.
         self.assertIn("t.closest('menulist')", tb_run.LOCATE_JS)
         self.assertIn("native: role == 'click' && el.localName == 'menulist'", tb_run.LOCATE_JS)
+        self.assertIn("el.openMenu(true)", tb_run.CLICK_EL_JS)  # a submenu opens by its own function
 
 
 if __name__ == "__main__":
